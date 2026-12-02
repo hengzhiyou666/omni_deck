@@ -1,6 +1,26 @@
 import { mediaSubscription } from '../../lib/media-subscription';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { payloadSize } from '../../lib/network-traffic';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+it('starts both media streams off and ignores legacy saved opt-ins', async () => {
+  expect(useSettingsStore.getState()).toMatchObject({ videoEnabled: false, cloudEnabled: false });
+  const getItem = jest.mocked(AsyncStorage.getItem);
+  getItem.mockResolvedValueOnce(JSON.stringify({ videoEnabled: true, cloudEnabled: true, language: 'zh' }));
+  await useSettingsStore.getState().load();
+  expect(useSettingsStore.getState()).toMatchObject({ videoEnabled: false, cloudEnabled: false, language: 'zh' });
+  const startVideo = jest.fn(() => ({ unsubscribe: jest.fn() }));
+  const startCloud = jest.fn(() => ({ unsubscribe: jest.fn() }));
+  const a = mediaSubscription('foxglove_msgs/msg/CompressedVideo', startVideo);
+  const b = mediaSubscription('sensor_msgs/msg/PointCloud2', startCloud);
+  expect(startVideo).not.toHaveBeenCalled();
+  expect(startCloud).not.toHaveBeenCalled();
+  useSettingsStore.getState().setVideoEnabled(true);
+  expect(startVideo).toHaveBeenCalledTimes(1);
+  expect(startCloud).not.toHaveBeenCalled();
+  a.unsubscribe();
+  b.unsubscribe();
+});
 describe('per-client media transmission', () => {
   beforeEach(() => useSettingsStore.setState({ videoEnabled: true, cloudEnabled: true }));
   it('unsubscribes video while cloud and control telemetry remain live; resumes once', () => {
