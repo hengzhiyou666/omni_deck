@@ -1,7 +1,8 @@
+import { useThemeStyles } from '../hooks/useAppTheme';
+import type { AppTheme } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { theme } from '../constants/theme';
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSettingsStore } from '../stores/useSettingsStore';
 
 interface Props {
@@ -11,22 +12,27 @@ interface Props {
 }
 
 export function SetupGuide({ visible, onClose, onTryDemo }: Props) {
+  const { theme, styles } = useThemeStyles(createStyles);
   const language = useSettingsStore((s) => s.language);
   const zh = language === 'zh';
+  const { width } = useWindowDimensions();
+  const centered = width >= 660;
   const [showCommands, setShowCommands] = useState(false);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
+      <View style={[styles.overlay, centered && styles.overlayCentered]}>
+        <View style={[styles.sheet, centered && styles.sheetCentered]}>
+          {!centered && <View style={styles.handle} />}
           <View style={styles.header}>
             <View style={styles.headerIcon}><Ionicons name="git-network-outline" size={23} color={theme.colors.accentPrimary} /></View>
             <View style={styles.headerCopy}>
               <Text style={styles.title}>{zh ? '连接机器人' : 'Connect your robot'}</Text>
               <Text style={styles.subtitle}>{zh ? '手机和机器人需要连接到同一网络' : 'Your phone and robot must share a network'}</Text>
             </View>
-            <TouchableOpacity style={styles.close} onPress={onClose}><Ionicons name="close" size={21} color={theme.colors.textSecondary} /></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={zh ? '关闭连接帮助' : 'Close connection guide'} style={styles.close} onPress={onClose}>
+              <Ionicons name="close" size={21} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -76,19 +82,22 @@ export function SetupGuide({ visible, onClose, onTryDemo }: Props) {
 }
 
 function GuideStep({ number, title, message }: { number: string; title: string; message: string }) {
+  const { styles } = useThemeStyles(createStyles);
   return <View style={styles.step}><View style={styles.stepNumber}><Text style={styles.stepNumberText}>{number}</Text></View><View style={styles.stepCopy}><Text style={styles.stepTitle}>{title}</Text><Text style={styles.stepMessage}>{message}</Text></View></View>;
 }
 
-const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#000000A6' },
-  sheet: { maxHeight: '90%', backgroundColor: theme.colors.bgElevated, borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: theme.colors.borderDefault },
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#05101E99' },
+  overlayCentered: { justifyContent: 'center', alignItems: 'center', padding: 14 },
+  sheet: { maxHeight: '94%', backgroundColor: theme.colors.bgElevated, borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: theme.colors.borderDefault },
+  sheetCentered: { width: '100%', maxWidth: 640, maxHeight: '100%', borderBottomWidth: 1, borderRadius: theme.radius.xl },
   handle: { width: 42, height: 4, borderRadius: 2, backgroundColor: theme.colors.borderDefault, alignSelf: 'center', marginTop: 9 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 15, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
   headerIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
   headerCopy: { flex: 1 },
   title: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
   subtitle: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 2 },
-  close: { width: 42, height: 42, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgSurface },
+  close: { width: 44, height: 44, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgSurface },
   scroll: { flexShrink: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 20 },
   sectionTitle: { ...theme.typography.headingSm, color: theme.colors.textPrimary, marginTop: 20, marginBottom: 11 },
@@ -99,9 +108,9 @@ const styles = StyleSheet.create({
   stepTitle: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
   stepMessage: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 3 },
   gatewayRow: { flexDirection: 'row', gap: 10 },
-  gateway: { flex: 1, minHeight: 94, padding: 13, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgSurface, borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  gatewayRecommended: { borderColor: theme.colors.accentPrimary + '66' },
-  gatewayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  gateway: { flex: 1, minHeight: 94, padding: 13, borderRadius: theme.radius.lg, backgroundColor: theme.colors.bgInset, borderWidth: 1, borderColor: theme.colors.borderSubtle },
+  gatewayRecommended: { borderColor: theme.colors.accentPrimary + '66', backgroundColor: theme.colors.accentPrimaryMuted },
+  gatewayTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   gatewayName: { fontSize: 14, fontWeight: '600', color: theme.colors.textPrimary },
   gatewayMeta: { fontSize: 12, lineHeight: 17, color: theme.colors.textMuted, marginTop: 9 },
   recommended: { fontSize: 8, color: theme.colors.accentPrimary, fontWeight: '700' },
@@ -116,5 +125,5 @@ const styles = StyleSheet.create({
   secondaryButton: { borderColor: theme.colors.statusConnecting + '66', backgroundColor: theme.colors.statusConnectingGlow },
   primaryButton: { borderColor: theme.colors.accentPrimary, backgroundColor: theme.colors.accentPrimary },
   secondaryText: { fontSize: 14, fontWeight: '700', color: theme.colors.statusConnecting },
-  primaryText: { fontSize: 14, fontWeight: '700', color: theme.colors.bgBase },
+  primaryText: { fontSize: 14, fontWeight: '700', color: theme.colors.onAccent },
 });

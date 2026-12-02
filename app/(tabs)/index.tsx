@@ -1,3 +1,5 @@
+import { useThemeStyles } from '../../hooks/useAppTheme';
+import type { AppTheme } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -12,7 +14,6 @@ import {
   SectionHeader,
   StatusPill,
 } from '../../components/ProductUI';
-import { theme } from '../../constants/theme';
 import { useOrientation } from '../../hooks/useOrientation';
 import { useProductCopy } from '../../lib/product-copy';
 import { resolveHomeModeKey } from '../../lib/runtime-presentation';
@@ -59,9 +60,11 @@ function missionStateText(state: number, language: 'en' | 'zh'): string {
 }
 
 export default function HomeScreen() {
+  const { theme, styles } = useThemeStyles(createStyles);
   const router = useRouter();
   const { pc, language } = useProductCopy();
-  const { isLandscape } = useOrientation();
+  const { isLandscape, screenWidth } = useOrientation();
+  const wide = isLandscape && screenWidth >= 720;
   const connection = useRosStore((s) => s.connection);
   const transport = useRosStore((s) => s.transport);
   const mission = useMissionStore((s) => s.status);
@@ -166,35 +169,46 @@ export default function HomeScreen() {
       <ProductHeader title={pc('home.title')} subtitle={pc('home.subtitle')} />
       <ScrollView contentContainerStyle={[styles.content, isLandscape && styles.contentLandscape]} showsVerticalScrollIndicator={false}>
         {!connected ? (
-          <ProductCard emphasized style={styles.offlineCard}>
-            <View style={styles.offlineIcon}><Ionicons name="hardware-chip-outline" size={34} color={theme.colors.textMuted} /></View>
-            <View style={styles.offlineCopy}>
-              <Text style={styles.offlineTitle}>{pc('home.noRobot')}</Text>
-              <Text style={styles.offlineText}>{pc('home.noRobotHint')}</Text>
+          <ProductCard style={[styles.offlineCard, wide && styles.offlineCardWide]}>
+            <View style={styles.offlineIntro}>
+              <View style={styles.offlineIcon}><Ionicons name="hardware-chip-outline" size={29} color={theme.colors.accentPrimary} /></View>
+              <View style={styles.offlineCopy}>
+                <Text style={styles.offlineTitle}>{pc('home.noRobot')}</Text>
+                <Text style={styles.offlineText}>{pc('home.noRobotHint')}</Text>
+              </View>
             </View>
-            <ProductButton label={pc('home.connect')} icon="add" compact onPress={() => router.push('/(tabs)/device' as any)} />
+            <View style={styles.offlineAction}>
+              <ProductButton label={pc('home.connect')} icon="add" onPress={() => router.push('/(tabs)/device' as any)} />
+            </View>
           </ProductCard>
         ) : (
           <>
             <SectionHeader title={pc('home.robot')} actionLabel={pc('home.manageDevice')} onAction={() => router.push('/(tabs)/device' as any)} />
-            <ProductCard emphasized>
+            <ProductCard style={styles.robotCard}>
               <View style={styles.robotTop}>
-                <View style={styles.robotGlyph}><Ionicons name="hardware-chip" size={25} color={theme.colors.accentPrimary} /></View>
+                <View style={styles.robotGlyph}><Ionicons name="hardware-chip-outline" size={26} color={theme.colors.accentPrimary} /></View>
                 <View style={styles.robotIdentity}>
-                  <Text style={styles.robotName}>{robotName(connection.url, demo)}</Text>
+                  <Text style={styles.robotName} numberOfLines={1}>{robotName(connection.url, demo)}</Text>
                   <Text style={styles.robotMeta} numberOfLines={1}>{demo ? pc('home.demoRobot') : connection.url}</Text>
                 </View>
                 <StatusPill label={pc('home.online')} tone={demo ? 'warning' : 'success'} />
               </View>
-              <View style={styles.metrics}>
-                <Metric icon="battery-half" label={pc('home.battery')} value={formatBattery(freshRobot?.battery_percentage ?? battery, demo)} tone="success" />
-                <Metric icon="wifi" label={pc('home.network')} value={pc('home.networkStable')} tone="success" />
-                <Metric icon="navigate-circle-outline" label={pc('home.localization')} value={demo || freshRobot?.localization_state === LOCALIZATION_STATE.LOCALIZED ? pc('home.localized') : pc('home.localizationUnknown')} />
-                <Metric icon="options-outline" label={pc('home.mode')} value={mode} />
+              <View style={[styles.metrics, wide && styles.metricsWide]}>
+                <View style={[styles.metricPair, wide && styles.metricPairWide]}>
+                  <View style={styles.metricCell}><Metric icon="battery-half" label={pc('home.battery')} value={formatBattery(freshRobot?.battery_percentage ?? battery, demo)} tone="success" /></View>
+                  <View style={styles.metricCell}><Metric icon="wifi" label={pc('home.network')} value={pc('home.networkStable')} tone="success" /></View>
+                </View>
+                <View style={[styles.metricPair, wide && styles.metricPairWide]}>
+                  <View style={styles.metricCell}><Metric icon="navigate-circle-outline" label={pc('home.localization')} value={demo || freshRobot?.localization_state === LOCALIZATION_STATE.LOCALIZED ? pc('home.localized') : pc('home.localizationUnknown')} /></View>
+                  <View style={styles.metricCell}><Metric icon="options-outline" label={pc('home.mode')} value={mode} /></View>
+                </View>
               </View>
               <View style={styles.authorityRow}>
-                <Text style={styles.authorityLabel}>{language === 'zh' ? '控制权' : 'Control authority'}</Text>
-                <Text style={styles.authorityValue}>{authority}</Text>
+                <View style={styles.authorityKey}>
+                  <Ionicons name="shield-checkmark-outline" size={17} color={theme.colors.textMuted} />
+                  <Text style={styles.authorityLabel}>{language === 'zh' ? '控制权' : 'Control authority'}</Text>
+                </View>
+                <Text style={styles.authorityValue} numberOfLines={2}>{authority}</Text>
               </View>
             </ProductCard>
 
@@ -208,10 +222,18 @@ export default function HomeScreen() {
               />
             </View>
 
-            <View style={[styles.dashboardColumns, isLandscape && styles.dashboardColumnsLandscape]}>
-              <View style={styles.column}>
+            <SectionHeader title={pc('home.quickActions')} />
+            <View style={[styles.quickRow, wide && styles.quickRowWide]}>
+              <QuickAction icon="game-controller-outline" label={pc('home.manualControl')} primary onPress={() => openWorkspace('drive-camera')} />
+              <QuickAction icon="map-outline" label={pc('home.map')} onPress={() => openWorkspace('nav')} />
+              <QuickAction icon="clipboard-outline" label={pc('home.startMission')} disabled={demo} onPress={() => router.push('/(tabs)/mission')} />
+              <QuickAction icon="hardware-chip-outline" label={pc('home.manageDevice')} onPress={() => router.push('/(tabs)/device' as any)} />
+            </View>
+
+            <View style={[styles.dashboardColumns, wide && styles.dashboardColumnsLandscape]}>
+              <View style={[styles.column, wide && styles.missionColumn]}>
                 <SectionHeader title={pc('home.currentMission')} />
-                <ProductCard>
+                <ProductCard style={styles.missionCard}>
                   {activeMission ? (
                     <>
                       <View style={styles.missionTop}>
@@ -237,11 +259,18 @@ export default function HomeScreen() {
                       </View>
                     </>
                   ) : (
-                    <View style={styles.noMission}>
-                      <Text style={styles.noMissionTitle}>{pc('home.noMission')}</Text>
-                      <Text style={styles.noMissionText}>{pc('home.noMissionHint')}</Text>
-                      <ProductButton label={pc('home.startMission')} icon="play" compact disabled={demo} onPress={() => router.push('/(tabs)/mission')} />
-                    </View>
+                    <>
+                      <View style={styles.missionTop}>
+                        <View style={[styles.missionIcon, styles.noMissionIcon]}><Ionicons name="clipboard-outline" size={19} color={theme.colors.textMuted} /></View>
+                        <View style={styles.missionCopy}>
+                          <Text style={styles.noMissionTitle}>{pc('home.noMission')}</Text>
+                          <Text style={styles.noMissionText}>{pc('home.noMissionHint')}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.noMissionAction}>
+                        <ProductButton label={pc('home.startMission')} icon="play" compact disabled={demo} onPress={() => router.push('/(tabs)/mission')} />
+                      </View>
+                    </>
                   )}
                 </ProductCard>
               </View>
@@ -255,13 +284,6 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            <SectionHeader title={pc('home.quickActions')} />
-            <View style={styles.quickRow}>
-              <QuickAction icon="game-controller-outline" label={pc('home.manualControl')} onPress={() => openWorkspace('drive-camera')} />
-              <QuickAction icon="map-outline" label={pc('home.map')} onPress={() => openWorkspace('nav')} />
-              <QuickAction icon="clipboard-outline" label={pc('home.startMission')} disabled={demo} onPress={() => router.push('/(tabs)/mission')} />
-              <QuickAction icon="hardware-chip-outline" label={pc('home.manageDevice')} onPress={() => router.push('/(tabs)/device' as any)} />
-            </View>
           </>
         )}
       </ScrollView>
@@ -270,71 +292,100 @@ export default function HomeScreen() {
 }
 
 function WorkspaceTile({ icon, title, subtitle, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void }) {
+  const { theme, styles } = useThemeStyles(createStyles);
   return (
-    <TouchableOpacity style={styles.workspaceTile} onPress={onPress} activeOpacity={0.75}>
-      <View style={styles.workspaceVisual}>
-        <Ionicons name={icon} size={31} color={theme.colors.accentPrimary} />
-        <View style={styles.workspaceLine} />
-        <View style={[styles.workspaceLine, { width: '45%' }]} />
+    <TouchableOpacity accessibilityRole="button" style={styles.workspaceTile} onPress={onPress} activeOpacity={0.75}>
+      <View style={styles.workspaceTop}>
+        <View style={styles.workspaceIcon}><Ionicons name={icon} size={23} color={theme.colors.accentPrimary} /></View>
+        <Ionicons name="arrow-forward-outline" size={17} color={theme.colors.textMuted} />
       </View>
-      <Text style={styles.workspaceTitle}>{title}</Text>
-      <Text style={styles.workspaceSubtitle}>{subtitle}</Text>
+      <View style={styles.workspaceCopy}>
+        <Text style={styles.workspaceTitle}>{title}</Text>
+        <Text style={styles.workspaceSubtitle}>{subtitle}</Text>
+      </View>
     </TouchableOpacity>
   );
 }
 
-function QuickAction({ icon, label, onPress, disabled = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; disabled?: boolean }) {
+function QuickAction({ icon, label, onPress, disabled = false, primary = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
+  const { theme, styles } = useThemeStyles(createStyles);
   return (
-    <TouchableOpacity style={[styles.quickAction, disabled && styles.disabled]} onPress={onPress} disabled={disabled} activeOpacity={0.72}>
-      <View style={styles.quickIcon}><Ionicons name={icon} size={21} color={theme.colors.textPrimary} /></View>
-      <Text style={styles.quickLabel} numberOfLines={2}>{label}</Text>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={[styles.quickAction, primary && styles.quickPrimary, disabled && styles.disabled]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.72}
+    >
+      <View style={[styles.quickIcon, primary && styles.quickPrimaryIcon]}>
+        <Ionicons name={icon} size={18} color={primary ? theme.colors.onAccent : theme.colors.textPrimary} />
+      </View>
+      <Text style={[styles.quickLabel, primary && styles.quickPrimaryLabel]} numberOfLines={2}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.bgBase },
-  content: { paddingHorizontal: 18, paddingBottom: 28, width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center' },
-  contentLandscape: { paddingHorizontal: 24 },
-  offlineCard: { marginTop: 22, alignItems: 'flex-start' },
-  offlineIcon: { width: 62, height: 62, alignItems: 'center', justifyContent: 'center', borderRadius: 31, backgroundColor: theme.colors.bgInset, marginBottom: 18 },
-  offlineCopy: { marginBottom: 18 },
-  offlineTitle: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  offlineText: { ...theme.typography.body, color: theme.colors.textMuted, marginTop: 5, maxWidth: 460 },
+  content: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing['3xl'], width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center' },
+  contentLandscape: { paddingHorizontal: theme.spacing['2xl'], maxWidth: 1120 },
+  offlineCard: { marginTop: theme.spacing['2xl'], padding: theme.spacing.xl, gap: theme.spacing.xl },
+  offlineCardWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  offlineIntro: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.lg, flexShrink: 1 },
+  offlineIcon: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.lg, backgroundColor: theme.colors.accentPrimaryMuted },
+  offlineCopy: { minWidth: 0, flexShrink: 1 },
+  offlineAction: { alignSelf: 'flex-start' },
+  offlineTitle: { ...theme.typography.headingLg, color: theme.colors.textPrimary },
+  offlineText: { ...theme.typography.bodySm, color: theme.colors.textSecondary, marginTop: 4, maxWidth: 430 },
+  robotCard: { padding: theme.spacing.lg, gap: theme.spacing.lg },
   robotTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  robotGlyph: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: theme.colors.accentPrimaryMuted },
+  robotGlyph: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.lg, backgroundColor: theme.colors.accentPrimaryMuted },
   robotIdentity: { flex: 1, minWidth: 0 },
-  robotName: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  robotMeta: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 2 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 3, marginTop: 18, paddingTop: 13, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
-  authorityRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
+  robotName: { ...theme.typography.headingLg, color: theme.colors.textPrimary },
+  robotMeta: { ...theme.typography.monoSm, color: theme.colors.textMuted, marginTop: 2 },
+  metrics: { gap: theme.spacing.sm },
+  metricsWide: { flexDirection: 'row' },
+  metricPair: { flexDirection: 'row', gap: theme.spacing.sm },
+  metricPairWide: { flex: 1, minWidth: 0 },
+  metricCell: { flex: 1, minWidth: 0, backgroundColor: theme.colors.bgInset, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.xs },
+  authorityRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderDefault },
+  authorityKey: { flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center' },
   authorityLabel: { ...theme.typography.bodySm, color: theme.colors.textMuted },
-  authorityValue: { ...theme.typography.bodySm, color: theme.colors.textPrimary, fontWeight: '600' },
+  authorityValue: { ...theme.typography.bodySm, color: theme.colors.textPrimary, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
   noticeWrap: { marginTop: 12 },
   dashboardColumns: { flexDirection: 'column' },
   dashboardColumnsLandscape: { flexDirection: 'row', gap: 18 },
   column: { flex: 1, minWidth: 0 },
+  missionColumn: { flex: 1.1 },
+  missionCard: { gap: theme.spacing.md },
   missionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   missionIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.accentPrimaryMuted, alignItems: 'center', justifyContent: 'center' },
   missionCopy: { flex: 1, minWidth: 0 },
   missionName: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
   missionState: { ...theme.typography.bodySm, color: theme.colors.accentPrimary, marginTop: 2 },
-  progressValue: { ...theme.typography.monoMd, color: theme.colors.textPrimary },
-  progressTrack: { height: 6, backgroundColor: theme.colors.bgInset, borderRadius: 3, overflow: 'hidden', marginVertical: 15 },
+  progressValue: { ...theme.typography.monoLg, color: theme.colors.accentPrimary },
+  progressTrack: { height: 6, backgroundColor: theme.colors.bgSurface, borderRadius: 3, overflow: 'hidden' },
   progressFill: { height: 6, backgroundColor: theme.colors.accentPrimary, borderRadius: 3 },
   missionActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  noMission: { alignItems: 'flex-start' },
-  noMissionTitle: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
-  noMissionText: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 4, marginBottom: 14 },
+  noMissionIcon: { backgroundColor: theme.colors.bgInset },
+  noMissionAction: { alignSelf: 'flex-start' },
+  noMissionTitle: { ...theme.typography.headingSm, color: theme.colors.textPrimary },
+  noMissionText: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 2 },
   workspaceRow: { flexDirection: 'row', gap: 10 },
-  workspaceTile: { flex: 1, minWidth: 0, padding: 13, borderRadius: theme.radius.lg, backgroundColor: theme.colors.bgElevated, borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  workspaceVisual: { height: 82, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset, justifyContent: 'center', padding: 14, marginBottom: 11, overflow: 'hidden' },
-  workspaceLine: { height: 2, width: '72%', backgroundColor: theme.colors.borderDefault, marginTop: 7 },
-  workspaceTitle: { fontSize: 14, color: theme.colors.textPrimary, fontWeight: '600' },
-  workspaceSubtitle: { fontSize: 11, color: theme.colors.textMuted, marginTop: 3 },
-  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quickAction: { width: '47%', minHeight: 74, flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgElevated, borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  quickIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { flex: 1, fontSize: 13, lineHeight: 18, color: theme.colors.textPrimary, fontWeight: '600' },
+  workspaceTile: { flex: 1, minWidth: 0, padding: theme.spacing.md, gap: theme.spacing.lg, borderRadius: theme.radius.lg, backgroundColor: theme.colors.bgElevated, borderWidth: 1, borderColor: theme.colors.borderSubtle },
+  workspaceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.xs },
+  workspaceIcon: { width: 42, height: 42, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimaryMuted, alignItems: 'center', justifyContent: 'center' },
+  workspaceCopy: { gap: 3 },
+  workspaceTitle: { ...theme.typography.headingSm, color: theme.colors.textPrimary },
+  workspaceSubtitle: { ...theme.typography.labelSm, color: theme.colors.textMuted },
+  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  quickRowWide: { flexWrap: 'nowrap' },
+  quickAction: { flexBasis: '46%', flexGrow: 1, flexShrink: 1, minHeight: 56, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgElevated, borderWidth: 1, borderColor: theme.colors.borderSubtle },
+  quickPrimary: { backgroundColor: theme.colors.accentPrimary, borderColor: theme.colors.accentPrimary },
+  quickIcon: { width: 32, height: 32, borderRadius: theme.radius.sm, backgroundColor: theme.colors.bgSurface, alignItems: 'center', justifyContent: 'center' },
+  quickPrimaryIcon: { backgroundColor: theme.colors.onAccent + '20' },
+  quickLabel: { flex: 1, ...theme.typography.bodySm, color: theme.colors.textPrimary, fontWeight: '700' },
+  quickPrimaryLabel: { color: theme.colors.onAccent },
   disabled: { opacity: 0.4 },
 });

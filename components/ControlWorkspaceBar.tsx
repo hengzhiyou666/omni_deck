@@ -1,7 +1,8 @@
+import { useThemeStyles } from '../hooks/useAppTheme';
+import type { AppTheme } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { theme } from '../constants/theme';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { useLayoutStore } from '../stores/useLayoutStore';
 import { LayoutManager } from './LayoutManager';
@@ -15,6 +16,7 @@ const WORKSPACES = [
 ] as const;
 
 export function ControlWorkspaceBar() {
+  const { theme, styles } = useThemeStyles(createStyles);
   const language = useSettingsStore((s) => s.language);
   const layouts = useLayoutStore((s) => s.layouts);
   const activeLayoutId = useLayoutStore((s) => s.activeLayoutId);
@@ -25,7 +27,7 @@ export function ControlWorkspaceBar() {
   return (
     <View style={styles.container}>
       <View style={styles.hiddenManager}><LayoutManager /></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView horizontal style={styles.scroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {WORKSPACES.filter((workspace) => layouts.some((layout) => layout.id === workspace.id)).map((workspace) => {
           const active = workspace.id === activeLayoutId;
           return (
@@ -34,39 +36,48 @@ export function ControlWorkspaceBar() {
               style={[styles.workspace, active && styles.workspaceActive]}
               onPress={() => setActiveLayout(workspace.id)}
               activeOpacity={0.72}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
             >
-              <Ionicons name={workspace.icon} size={16} color={active ? theme.colors.bgBase : theme.colors.textSecondary} />
+              <Ionicons name={workspace.icon} size={17} color={active ? theme.colors.accentPrimary : theme.colors.textMuted} />
               <Text style={[styles.workspaceText, active && styles.workspaceTextActive]}>{language === 'zh' ? workspace.zh : workspace.en}</Text>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
-      <TouchableOpacity
-        accessibilityLabel={language === 'zh' ? '管理工作区' : 'Manage workspaces'}
-        style={styles.iconButton}
-        onPress={() => useLayoutStore.setState({ layoutListOpen: true })}
-      >
-        <Ionicons name="layers-outline" size={19} color={theme.colors.textSecondary} />
-      </TouchableOpacity>
-      <TouchableOpacity
-        accessibilityLabel={language === 'zh' ? '编辑布局' : 'Edit layout'}
-        style={[styles.iconButton, editMode && styles.iconButtonActive]}
-        onPress={() => setEditMode(!editMode)}
-      >
-        <Ionicons name={editMode ? 'checkmark' : 'pencil-outline'} size={19} color={editMode ? theme.colors.bgBase : theme.colors.textSecondary} />
-      </TouchableOpacity>
+      <View style={styles.tools}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={language === 'zh' ? '管理工作区' : 'Manage workspaces'}
+          style={styles.iconButton}
+          onPress={() => useLayoutStore.setState({ layoutListOpen: true })}
+        >
+          <Ionicons name="layers-outline" size={19} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={language === 'zh' ? '编辑布局' : 'Edit layout'}
+          accessibilityState={{ selected: editMode }}
+          style={[styles.iconButton, editMode && styles.iconButtonActive]}
+          onPress={() => setEditMode(!editMode)}
+        >
+          <Ionicons name={editMode ? 'checkmark' : 'pencil-outline'} size={19} color={editMode ? theme.colors.onAccent : theme.colors.textSecondary} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgElevated },
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  container: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgElevated },
   hiddenManager: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
-  scrollContent: { gap: 7, paddingVertical: 9 },
-  workspace: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, borderRadius: theme.radius.pill, backgroundColor: theme.colors.bgInset, borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  workspaceActive: { backgroundColor: theme.colors.accentPrimary, borderColor: theme.colors.accentPrimary },
-  workspaceText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600' },
-  workspaceTextActive: { color: theme.colors.bgBase },
-  iconButton: { width: 42, height: 42, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgInset },
+  scroll: { flex: 1 },
+  scrollContent: { gap: 5, paddingVertical: 7 },
+  workspace: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: theme.radius.md, borderWidth: 1, borderColor: 'transparent' },
+  workspaceActive: { backgroundColor: theme.colors.accentPrimaryMuted, borderColor: theme.colors.accentPrimary + '35' },
+  workspaceText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
+  workspaceTextActive: { color: theme.colors.accentPrimary, fontWeight: '700' },
+  tools: { flexDirection: 'row', gap: 6, borderLeftColor: theme.colors.borderSubtle, borderLeftWidth: 1, paddingLeft: 10 },
+  iconButton: { width: 44, height: 44, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgInset },
   iconButtonActive: { backgroundColor: theme.colors.accentPrimary, borderColor: theme.colors.accentPrimary },
 });

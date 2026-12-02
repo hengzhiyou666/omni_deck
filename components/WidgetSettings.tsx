@@ -1,3 +1,5 @@
+import { useThemeStyles } from '../hooks/useAppTheme';
+import type { AppTheme } from '../constants/theme';
 import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, TextInput, Switch, TouchableOpacity, Modal, ScrollView, StyleSheet, Keyboard, TouchableWithoutFeedback, type LayoutChangeEvent, type GestureResponderEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -5,7 +7,6 @@ import type { WidgetConfigField } from '../types/layout';
 import { TopicPicker } from './TopicPicker';
 import { SeriesEditor } from './SeriesEditor';
 import { useOrientation } from '../hooks/useOrientation';
-import { theme } from '../constants/theme';
 
 interface Props {
   visible: boolean;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 function NumberField({ field, value, onChange }: { field: WidgetConfigField; value: any; onChange: (v: any) => void }) {
+  const { theme, styles } = useThemeStyles(createStyles);
   const [text, setText] = React.useState(String(value ?? ''));
 
   // Sync external value changes (e.g., from reset)
@@ -64,6 +66,8 @@ function NumberField({ field, value, onChange }: { field: WidgetConfigField; val
 // ─── Slider Field ────────────────────────────────────────────────────────────
 
 function SliderField({ field, value, onChange }: { field: WidgetConfigField; value: number; onChange: (v: number) => void }) {
+  const { styles } = useThemeStyles(createStyles);
+  const { styles: sliderStyles } = useThemeStyles(createSliderStyles);
   const min = field.min ?? 0;
   const max = field.max ?? 100;
   const step = field.step ?? 1;
@@ -96,8 +100,10 @@ function SliderField({ field, value, onChange }: { field: WidgetConfigField; val
         onResponderGrant={handleTouch}
         onResponderMove={handleTouch}
       >
-        <View style={[sliderStyles.fill, { width: `${pct}%` as any }]} />
-        <View style={[sliderStyles.thumb, { left: `${pct}%` as any }]} />
+        <View pointerEvents="none" style={sliderStyles.rail}>
+          <View style={[sliderStyles.fill, { width: `${pct}%` as any }]} />
+          <View style={[sliderStyles.thumb, { left: `${pct}%` as any }]} />
+        </View>
       </View>
       <View style={sliderStyles.rangeRow}>
         <Text style={sliderStyles.rangeText}>{min}</Text>
@@ -124,11 +130,14 @@ function MiniSelect({ options, value, onChange }: {
   value: string;
   onChange: (v: string) => void;
 }) {
+  const { styles: axisStyles } = useThemeStyles(createAxisStyles);
   return (
     <View style={axisStyles.miniRow}>
       {options.map(opt => (
         <TouchableOpacity
           key={opt.value}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === opt.value }}
           style={[axisStyles.miniOption, value === opt.value && axisStyles.miniOptionActive]}
           onPress={() => onChange(opt.value)}
         >
@@ -147,6 +156,7 @@ function ScaleInputPair({ leftValue, rightValue, onLeftChange, onRightChange }: 
   onLeftChange: (v: number) => void;
   onRightChange: (v: number) => void;
 }) {
+  const { theme, styles: axisStyles } = useThemeStyles(createAxisStyles);
   const fmt = (n: number) => n.toFixed(2);
   const [leftText, setLeftText] = React.useState(fmt(leftValue));
   const [rightText, setRightText] = React.useState(fmt(rightValue));
@@ -202,6 +212,7 @@ function AxisSection({ label, groupKey, componentKey, scaleKey, invertLeft, conf
   config: Record<string, any>;
   onChange: (c: Record<string, any>) => void;
 }) {
+  const { styles: axisStyles } = useThemeStyles(createAxisStyles);
   const group: string = config[groupKey] ?? (label === 'X-Axis' ? 'angular' : 'linear');
   const component: string = config[componentKey] ?? (label === 'X-Axis' ? 'z' : 'x');
   const scale: number = config[scaleKey] ?? (label === 'X-Axis' ? 1.0 : 0.5);
@@ -263,6 +274,7 @@ export function WidgetSettings({
   recommendedConfig,
   recommendedDescription,
 }: Props) {
+  const { theme, styles } = useThemeStyles(createStyles);
   const { isLandscape } = useOrientation();
   const [draft, setDraft] = useState(config);
   const zh = language === 'zh';
@@ -327,7 +339,7 @@ export function WidgetSettings({
       case 'boolean':
         return (
           <View key={field.key} style={styles.switchRow}>
-            <Text style={styles.fieldLabel}>{field.label}</Text>
+            <Text style={[styles.fieldLabel, styles.switchLabel]}>{field.label}</Text>
             <Switch
               value={!!draft[field.key]}
               onValueChange={(v) => updateDraft(field.key, v)}
@@ -345,6 +357,8 @@ export function WidgetSettings({
               {field.options?.map((opt) => (
                 <TouchableOpacity
                   key={opt.value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: draft[field.key] === opt.value }}
                   style={[
                     styles.selectOption,
                     draft[field.key] === opt.value && styles.selectOptionActive,
@@ -390,11 +404,15 @@ export function WidgetSettings({
       <View style={[styles.overlay, isLandscape && styles.overlayLandscape]}>
         <View style={[styles.container, isLandscape && styles.containerLandscape]}>
           <View style={styles.header}>
+            <View style={styles.headingIcon}>
+              <Ionicons name="options-outline" size={21} color={theme.colors.accentPrimary} />
+            </View>
             <View style={styles.headerCopy}>
-              <Text style={styles.title}>{zh ? `${widgetName}设置` : `${widgetName} settings`}</Text>
+              <Text accessibilityRole="header" style={styles.title}>{zh ? `${widgetName}设置` : `${widgetName} settings`}</Text>
               {description ? <Text style={styles.description}>{description}</Text> : null}
             </View>
             <TouchableOpacity
+              accessibilityRole="button"
               accessibilityLabel={zh ? '取消并关闭' : 'Cancel and close'}
               style={styles.closeButton}
               onPress={handleCancel}
@@ -432,7 +450,7 @@ export function WidgetSettings({
               <Text style={styles.cancelButtonText}>{zh ? '取消' : 'Cancel'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-              <Ionicons name="checkmark" size={19} color={theme.colors.bgBase} />
+              <Ionicons name="checkmark" size={19} color={theme.colors.onAccent} />
               <Text style={styles.saveButtonText}>{zh ? '保存并应用' : 'Save and apply'}</Text>
             </TouchableOpacity>
           </View>
@@ -442,67 +460,72 @@ export function WidgetSettings({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: '#00000088',
+    backgroundColor: '#071422A6',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 32,
+    padding: 14,
   },
   overlayLandscape: {
-    padding: 16,
+    padding: 12,
   },
   container: {
     backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.lg,
+    borderRadius: theme.radius.xl,
     width: '100%',
     maxWidth: 680,
-    maxHeight: '80%',
+    maxHeight: '92%',
+    overflow: 'hidden',
   },
   containerLandscape: {
     maxHeight: '95%',
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderSubtle,
   },
+  headingIcon: { width: 39, height: 39, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
   headerCopy: { flex: 1, minWidth: 0 },
   title: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...theme.typography.headingMd,
     color: theme.colors.textPrimary,
   },
-  description: { color: theme.colors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 3 },
-  closeButton: { width: 44, height: 44, marginLeft: 12, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgSurface },
+  description: { ...theme.typography.labelSm, color: theme.colors.textSecondary, marginTop: 3 },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset },
   content: {
-    padding: 16,
+    flexShrink: 1,
   },
   contentContainer: {
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
-  recommendedButton: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, marginBottom: 18, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.accentPrimary + '70', backgroundColor: theme.colors.accentPrimaryMuted },
-  recommendedIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: theme.colors.bgSurface },
+  recommendedButton: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11, marginBottom: 16, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.accentPrimary + '5C', backgroundColor: theme.colors.accentPrimaryMuted },
+  recommendedIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgElevated },
   recommendedCopy: { flex: 1, minWidth: 0 },
-  recommendedTitle: { color: theme.colors.textPrimary, fontSize: 13, fontWeight: '700' },
-  recommendedDescription: { color: theme.colors.textMuted, fontSize: 10, lineHeight: 15, marginTop: 2 },
+  recommendedTitle: { ...theme.typography.bodySm, color: theme.colors.textPrimary, fontWeight: '700' },
+  recommendedDescription: { ...theme.typography.labelSm, color: theme.colors.textSecondary, marginTop: 2 },
   field: {
     marginBottom: 16,
   },
   fieldLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
+    ...theme.typography.bodySm,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
     marginBottom: 6,
-    letterSpacing: 0.3,
   },
   textInput: {
-    backgroundColor: theme.colors.bgSurface,
+    minHeight: 44,
+    backgroundColor: theme.colors.bgInset,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
     borderRadius: theme.radius.md,
@@ -515,58 +538,67 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingVertical: 4,
-  },
-  selectRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  selectOption: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.md,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, padding: 14, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
-  cancelButton: { minWidth: 94, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgSurface },
-  cancelButtonText: { color: theme.colors.textSecondary, fontSize: 13, fontWeight: '700' },
-  saveButton: { minWidth: 150, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 18, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimary },
-  saveButtonText: { color: theme.colors.bgBase, fontSize: 13, fontWeight: '800' },
-  selectOptionActive: {
-    backgroundColor: theme.colors.accentPrimary,
-    borderColor: theme.colors.accentPrimary,
-  },
-  selectText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 10,
-    color: theme.colors.textSecondary,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    textAlign: 'center',
-  },
-  selectTextActive: {
-    color: '#FFFFFF',
-  },
-});
-
-const axisStyles = StyleSheet.create({
-  section: {
-    marginBottom: 16,
+    gap: 12,
+    minHeight: 48,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: theme.colors.bgInset,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
     borderRadius: theme.radius.md,
-    padding: 10,
+  },
+  switchLabel: { flex: 1, marginBottom: 0 },
+  selectRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  selectOption: {
+    flexGrow: 1,
+    minWidth: 58,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: theme.colors.borderDefault,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.bgInset,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
+  cancelButton: { minWidth: 74, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgInset },
+  cancelButtonText: { ...theme.typography.bodySm, color: theme.colors.textSecondary, fontWeight: '600' },
+  saveButton: { minWidth: 130, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimary },
+  saveButtonText: { ...theme.typography.bodySm, color: theme.colors.onAccent, fontWeight: '700' },
+  selectOptionActive: {
+    backgroundColor: theme.colors.accentPrimaryMuted,
+    borderColor: theme.colors.accentPrimary,
+  },
+  selectText: {
+    ...theme.typography.labelSm,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+  },
+  selectTextActive: {
+    color: theme.colors.accentPrimary,
+    fontWeight: '700',
+  },
+});
+
+const createAxisStyles = (theme: AppTheme) => StyleSheet.create({
+  section: {
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.bgInset,
+    padding: 12,
   },
   sectionHeader: {
-    fontFamily: 'SpaceMono',
-    fontSize: 10,
-    color: theme.colors.accentPrimary,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    ...theme.typography.headingSm,
+    color: theme.colors.textPrimary,
     marginBottom: 10,
   },
   axisRow: {
@@ -576,7 +608,7 @@ const axisStyles = StyleSheet.create({
     gap: 8,
   },
   axisRowLabel: {
-    fontSize: 11,
+    ...theme.typography.labelSm,
     color: theme.colors.textSecondary,
     width: 54,
   },
@@ -591,25 +623,26 @@ const axisStyles = StyleSheet.create({
   },
   miniOption: {
     flex: 1,
+    minHeight: 32,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
     borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.bgElevated,
     paddingVertical: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   miniOptionActive: {
-    backgroundColor: theme.colors.accentPrimary,
+    backgroundColor: theme.colors.accentPrimaryMuted,
     borderColor: theme.colors.accentPrimary,
   },
   miniOptionText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 10,
+    ...theme.typography.labelSm,
     color: theme.colors.textSecondary,
-    letterSpacing: 0.3,
   },
   miniOptionTextActive: {
-    color: '#FFFFFF',
+    color: theme.colors.accentPrimary,
+    fontWeight: '700',
   },
   scaleRow: {
     flex: 1,
@@ -618,8 +651,9 @@ const axisStyles = StyleSheet.create({
     gap: 6,
   },
   scaleInput: {
-    width: 54,
-    backgroundColor: theme.colors.bgSurface,
+    width: 52,
+    minHeight: 36,
+    backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
     borderRadius: theme.radius.sm,
@@ -647,7 +681,7 @@ const axisStyles = StyleSheet.create({
   },
 });
 
-const sliderStyles = StyleSheet.create({
+const createSliderStyles = (theme: AppTheme) => StyleSheet.create({
   container: {
     marginBottom: 16,
   },
@@ -664,6 +698,10 @@ const sliderStyles = StyleSheet.create({
     fontWeight: '700',
   },
   track: {
+    height: 28,
+    justifyContent: 'center',
+  },
+  rail: {
     height: 6,
     backgroundColor: theme.colors.bgSurface,
     borderRadius: 3,
@@ -682,7 +720,7 @@ const sliderStyles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.bgElevated,
     borderWidth: 2,
     borderColor: theme.colors.accentPrimary,
     marginLeft: -9,
@@ -691,7 +729,7 @@ const sliderStyles = StyleSheet.create({
   rangeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 2,
   },
   rangeText: {
     fontFamily: 'SpaceMono',

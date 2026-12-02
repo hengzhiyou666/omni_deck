@@ -1,36 +1,30 @@
-/**
- * OmniDeck product design tokens.
- *
- * The interface is deliberately dark for field operation, but it avoids pure
- * black, neon glows and hairline controls.  Existing widgets still consume the
- * legacy token names below, so the visual refresh can be rolled out without
- * touching any ROS or control code.
- */
+/** Shared theme tokens. Control logic is independent of appearance. */
 
-export const theme = {
+const darkTheme = {
   colors: {
-    bgBase: '#071015',
-    bgElevated: '#0D181E',
-    bgSurface: '#132129',
-    bgInset: '#091318',
-    borderSubtle: '#1A2B33',
-    borderDefault: '#29404A',
-    borderFocus: '#66B8C4',
-    accentPrimary: '#66B8C4',
-    accentPrimaryPressed: '#4F98A3',
-    accentPrimaryMuted: '#66B8C41F',
-    statusConnected: '#65C49B',
-    statusConnectedGlow: '#65C49B26',
-    statusConnecting: '#F2B35E',
-    statusConnectingGlow: '#F2B35E26',
-    statusError: '#F06A6A',
-    statusErrorGlow: '#F06A6A26',
-    statusDisconnected: '#758690',
-    statusDisconnectedGlow: '#75869026',
-    textPrimary: '#F3F7F8',
-    textSecondary: '#AFBEC4',
-    textMuted: '#71838C',
-    textValue: '#DFE8EB',
+    onAccent: '#0B1F22',
+    bgBase: '#0B111A',
+    bgElevated: '#141E2A',
+    bgSurface: '#1B2836',
+    bgInset: '#0D1620',
+    borderSubtle: '#253342',
+    borderDefault: '#354959',
+    borderFocus: '#75DAC7',
+    accentPrimary: '#75DAC7',
+    accentPrimaryPressed: '#59C5B3',
+    accentPrimaryMuted: '#75DAC725',
+    statusConnected: '#75D3A7',
+    statusConnectedGlow: '#75D3A720',
+    statusConnecting: '#F1BA72',
+    statusConnectingGlow: '#F1BA7220',
+    statusError: '#FB9296',
+    statusErrorGlow: '#FB929620',
+    statusDisconnected: '#A0AEBE',
+    statusDisconnectedGlow: '#A0AEBE20',
+    textPrimary: '#F1F6FB',
+    textSecondary: '#C0CDDB',
+    textMuted: '#9DAFC2',
+    textValue: '#E2ECF5',
     overlayLight: '#FFFFFF08',
     overlayMedium: '#FFFFFF12',
   },
@@ -53,8 +47,8 @@ export const theme = {
     full: 9999,
   },
   typography: {
-    display: { fontSize: 28, fontWeight: '700' as const, lineHeight: 35 },
-    headingLg: { fontSize: 22, fontWeight: '700' as const, lineHeight: 29 },
+    display: { fontSize: 30, fontWeight: '700' as const, lineHeight: 38 },
+    headingLg: { fontSize: 23, fontWeight: '700' as const, lineHeight: 30 },
     headingMd: { fontSize: 18, fontWeight: '600' as const, lineHeight: 24 },
     headingSm: { fontSize: 15, fontWeight: '600' as const, lineHeight: 21 },
     body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 22 },
@@ -90,3 +84,38 @@ export const theme = {
     error: '#EF4444',
   } as Record<string, string>,
 } as const;
+
+export type AppTheme = Omit<typeof darkTheme, 'colors'> & { colors: { [K in keyof typeof darkTheme.colors]: string } };
+export const lightTheme: AppTheme = {
+  ...darkTheme,
+  colors: {
+    onAccent: '#FFFFFF',
+    bgBase: '#F3F6F8',
+    bgElevated: '#FFFFFF',
+    bgSurface: '#EAF0F4',
+    bgInset: '#F8FAFC',
+    borderSubtle: '#DEE6ED',
+    borderDefault: '#CBD7E0',
+    borderFocus: '#087C73',
+    accentPrimary: '#087C73',
+    accentPrimaryPressed: '#07625D',
+    accentPrimaryMuted: '#087C7314',
+    statusConnected: '#177553',
+    statusConnectedGlow: '#17755316',
+    statusConnecting: '#88530C',
+    statusConnectingGlow: '#88530C16',
+    statusError: '#B83249',
+    statusErrorGlow: '#B8324914',
+    statusDisconnected: '#586A7D',
+    statusDisconnectedGlow: '#586A7D16',
+    textPrimary: '#142538',
+    textSecondary: '#3E546B',
+    textMuted: '#536980',
+    textValue: '#243D51',
+    overlayLight: '#14253808',
+    overlayMedium: '#14253812',
+  },
+};
+export const themes: Record<'light' | 'dark', AppTheme> = { light: lightTheme, dark: darkTheme };
+// Non-reactive utilities use the default palette; UI components use useAppTheme.
+export const theme = lightTheme;

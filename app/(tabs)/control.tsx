@@ -1,3 +1,5 @@
+import { useThemeStyles } from '../../hooks/useAppTheme';
+import type { AppTheme } from '../../constants/theme';
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -45,6 +47,7 @@ import { useTranslation } from "../../lib/i18n";
 import { ControlCockpit } from "../../components/ControlCockpit";
 
 function ConnectionDot() {
+  const { theme, styles } = useThemeStyles(createStyles);
   const status = useRosStore((s) => s.connection.status);
   const error = useRosStore((s) => s.connection.error);
   const url = useRosStore((s) => s.connection.url);
@@ -145,6 +148,7 @@ function ConnectionDot() {
 }
 
 export default function ControlScreen() {
+  const { theme, styles } = useThemeStyles(createStyles);
   const status = useRosStore((s) => s.connection.status);
   const authorityStatus = useControlAuthorityStore((s) => s.status);
   const url = useRosStore((s) => s.connection.url);
@@ -352,18 +356,26 @@ export default function ControlScreen() {
         onOpenRobotActions={() => setActionsOpen(true)}
       />
 
-      <Modal visible={actionsOpen} transparent animationType="slide" onRequestClose={() => setActionsOpen(false)}>
-        <View style={styles.actionSheetOverlay}>
+      <Modal visible={actionsOpen} transparent animationType={isLandscape ? 'fade' : 'slide'} onRequestClose={() => setActionsOpen(false)}>
+        <View style={[styles.actionSheetOverlay, isLandscape && styles.actionSheetOverlayLandscape]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setActionsOpen(false)} />
-          <View style={[styles.actionSheet, isLandscape && styles.actionSheetLandscape]}>
-            <View style={styles.sheetHandle} />
+          <SafeAreaView edges={['bottom', 'right', 'left']} style={[styles.actionSheet, isLandscape && styles.actionSheetLandscape]} accessibilityViewIsModal>
+            {!isLandscape ? <View style={styles.sheetHandle} /> : null}
             <View style={styles.sheetHeader}>
-              <View>
+              <View style={styles.sheetHeadingIcon}>
+                <Ionicons name="options-outline" size={23} color={theme.colors.accentPrimary} />
+              </View>
+              <View style={styles.sheetHeading}>
                 <Text style={styles.sheetTitle}>{language === 'zh' ? '机器人动作' : 'Robot actions'}</Text>
                 <Text style={styles.sheetSubtitle}>{language === 'zh' ? '高风险操作需要二次确认' : 'High-risk actions require confirmation'}</Text>
               </View>
-              <TouchableOpacity style={styles.sheetClose} onPress={() => setActionsOpen(false)}>
-                <Ionicons name="close" size={21} color={theme.colors.textSecondary} />
+              <TouchableOpacity
+                style={styles.sheetClose}
+                onPress={() => setActionsOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel={language === 'zh' ? '关闭机器人动作' : 'Close robot actions'}
+              >
+                <Ionicons name="close" size={20} color={theme.colors.textPrimary} />
               </TouchableOpacity>
             </View>
             <ScrollView
@@ -373,11 +385,17 @@ export default function ControlScreen() {
               bounces={false}
             >
               <View style={styles.actionSection}>
-                <Text style={styles.actionSectionLabel}>{language === 'zh' ? '姿态' : 'Posture'}</Text>
+                <View style={styles.actionSectionHeader}>
+                  <Ionicons name="body-outline" size={16} color={theme.colors.textMuted} />
+                  <Text style={styles.actionSectionLabel}>{language === 'zh' ? '姿态' : 'Posture'}</Text>
+                </View>
                 <PostureControl />
               </View>
               <View style={styles.actionSection}>
-                <Text style={styles.actionSectionLabel}>{language === 'zh' ? '自主能力' : 'Autonomy'}</Text>
+                <View style={styles.actionSectionHeader}>
+                  <Ionicons name="navigate-outline" size={16} color={theme.colors.textMuted} />
+                  <Text style={styles.actionSectionLabel}>{language === 'zh' ? '自主能力' : 'Autonomy'}</Text>
+                </View>
                 <View style={styles.actionRow}>
                   <NavigationControl />
                   <MappingControl />
@@ -386,7 +404,10 @@ export default function ControlScreen() {
               </View>
               {!isDemo && (
                 <View style={styles.actionSection}>
-                  <Text style={styles.actionSectionLabel}>{language === 'zh' ? '安全与控制权' : 'Safety and authority'}</Text>
+                  <View style={styles.actionSectionHeader}>
+                    <Ionicons name="shield-checkmark-outline" size={16} color={theme.colors.textMuted} />
+                    <Text style={styles.actionSectionLabel}>{language === 'zh' ? '安全与控制权' : 'Safety and authority'}</Text>
+                  </View>
                   <View style={styles.actionRow}>
                     <ControlAuthorityButton />
                     <SafetyControl />
@@ -394,7 +415,7 @@ export default function ControlScreen() {
                 </View>
               )}
             </ScrollView>
-          </View>
+          </SafeAreaView>
         </View>
       </Modal>
 
@@ -408,7 +429,7 @@ export default function ControlScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.bgBase,
@@ -457,19 +478,32 @@ const styles = StyleSheet.create({
     color: theme.colors.statusConnecting,
     letterSpacing: 0,
   },
-  actionSheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000099' },
-  actionSheet: { backgroundColor: theme.colors.bgElevated, borderTopLeftRadius: theme.radius.xl, borderTopRightRadius: theme.radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: theme.colors.borderDefault, paddingHorizontal: 20, paddingBottom: 28, height: '78%' },
-  actionSheetLandscape: { width: 430, alignSelf: 'flex-end', height: '100%', maxHeight: '100%', borderTopRightRadius: 0, borderTopLeftRadius: theme.radius.xl },
+  actionSheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#08162180' },
+  actionSheetOverlayLandscape: { padding: 12 },
+  actionSheet: {
+    height: '82%',
+    overflow: 'hidden',
+    backgroundColor: theme.colors.bgElevated,
+    borderTopLeftRadius: theme.radius.xl,
+    borderTopRightRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: theme.colors.borderDefault,
+  },
+  actionSheetLandscape: { width: 450, maxWidth: '100%', alignSelf: 'flex-end', height: '100%', borderRadius: theme.radius.xl, borderBottomWidth: 1 },
   sheetScroll: { flex: 1 },
-  sheetScrollContent: { paddingBottom: 8 },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: theme.colors.borderDefault, marginTop: 9, marginBottom: 10 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 10 },
+  sheetScrollContent: { padding: 16, gap: 12 },
+  sheetHandle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, backgroundColor: theme.colors.borderDefault, marginTop: 8 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
+  sheetHeadingIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimaryMuted },
+  sheetHeading: { flex: 1, minWidth: 0 },
   sheetTitle: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  sheetSubtitle: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 2 },
-  sheetClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgSurface },
-  actionSection: { paddingVertical: 14, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle, gap: 10 },
-  actionSectionLabel: { fontSize: 12, color: theme.colors.textMuted, fontWeight: '600' },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sheetSubtitle: { ...theme.typography.bodySm, color: theme.colors.textSecondary, marginTop: 2 },
+  sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgSurface, borderWidth: 1, borderColor: theme.colors.borderSubtle },
+  actionSection: { padding: 12, borderWidth: 1, borderRadius: theme.radius.lg, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgInset, gap: 10 },
+  actionSectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  actionSectionLabel: { ...theme.typography.headingSm, color: theme.colors.textPrimary },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8 },
   // Status popup
   popupOverlay: {
     flex: 1,

@@ -5,7 +5,15 @@ const STORAGE_KEY = 'ros2mobile_settings';
 
 export type AppLanguage = 'en' | 'zh';
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
 interface SettingsState {
+  videoEnabled: boolean;
+  cloudEnabled: boolean;
+  setVideoEnabled: (value: boolean) => void;
+  setCloudEnabled: (value: boolean) => void;
+  themeMode: ThemeMode;
+  setThemeMode: (value: ThemeMode) => void;
   language: AppLanguage;
   hapticsEnabled: boolean;
   keepAwake: boolean;
@@ -31,6 +39,7 @@ interface SettingsState {
 }
 
 const defaults = {
+  themeMode: 'light' as ThemeMode,
   language: 'en' as AppLanguage,
   hapticsEnabled: true,
   keepAwake: true,
@@ -44,7 +53,7 @@ const defaults = {
 };
 
 function persistAll(get: () => SettingsState) {
-  const { loaded, load, ...fns } = get();
+  const { loaded, load, videoEnabled, cloudEnabled, ...fns } = get();
   const data: Record<string, any> = {};
   for (const [k, v] of Object.entries(fns)) {
     if (typeof v !== 'function') data[k] = v;
@@ -54,6 +63,9 @@ function persistAll(get: () => SettingsState) {
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...defaults,
+  // Media opt-in belongs to the running session. Old saved media flags are ignored.
+  videoEnabled: false,
+  cloudEnabled: false,
   loaded: false,
 
   load: async () => {
@@ -73,6 +85,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ loaded: true });
   },
 
+  setVideoEnabled: (value) => set({ videoEnabled: value }),
+  setCloudEnabled: (value) => set({ cloudEnabled: value }),
+  setThemeMode: (value) => { set({ themeMode: value }); persistAll(get); },
   setLanguage: (value) => { set({ language: value }); persistAll(get); },
 
   setHapticsEnabled: (value) => { set({ hapticsEnabled: value }); persistAll(get); },

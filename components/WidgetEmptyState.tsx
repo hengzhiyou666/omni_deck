@@ -1,7 +1,8 @@
+import { useThemeStyles } from '../hooks/useAppTheme';
+import type { AppTheme } from '../constants/theme';
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { theme } from "../constants/theme";
 import { SetupGuide } from "./SetupGuide";
 import { useSettingsStore } from "../stores/useSettingsStore";
 
@@ -11,59 +12,57 @@ interface Props {
   hint?: string;
 }
 
-const WIDGET_HELP: Record<
-  string,
-  { icon: string; message: string; hint: string }
-> = {
+const WIDGET_HELP: Record<string, {
+  icon: keyof typeof Ionicons.glyphMap;
+  message: [string, string];
+  hint?: [string, string];
+}> = {
   camera: {
     icon: "videocam-outline",
-    message: "No image on",
-    hint: "Is web_video_server running?",
+    message: ["暂无图像", "No image"],
+    hint: ["检查 web_video_server 是否运行。", "Check whether web_video_server is running."],
   },
   map: {
     icon: "map-outline",
-    message: "No occupancy grid on",
-    hint: "Is your SLAM node running?",
+    message: ["暂无栅格地图", "No occupancy grid"],
+    hint: ["检查 SLAM 节点是否运行。", "Check whether the SLAM node is running."],
   },
   laserscan: {
     icon: "radio-outline",
-    message: "No scan data on",
-    hint: "Is your lidar node running?",
+    message: ["暂无扫描数据", "No scan data"],
+    hint: ["检查雷达节点是否运行。", "Check whether the lidar node is running."],
   },
   imu: {
     icon: "compass-outline",
-    message: "No IMU data on",
-    hint: "Check your IMU driver.",
+    message: ["暂无 IMU 数据", "No IMU data"],
+    hint: ["检查 IMU 驱动。", "Check your IMU driver."],
   },
   diagnostics: {
     icon: "pulse-outline",
-    message: "No diagnostics on",
-    hint: "Is diagnostic_aggregator running?",
+    message: ["暂无诊断信息", "No diagnostics"],
+    hint: ["检查 diagnostic_aggregator 是否运行。", "Check whether diagnostic_aggregator is running."],
   },
   rosout: {
     icon: "terminal-outline",
-    message: "No log messages on",
-    hint: "",
+    message: ["暂无日志消息", "No log messages"],
   },
   "tf-tree": {
     icon: "git-branch-outline",
-    message: "No transforms received yet.",
-    hint: "",
+    message: ["尚未收到坐标变换", "No transforms received"],
   },
   "topic-viewer": {
     icon: "code-slash-outline",
-    message: "No messages on",
-    hint: "",
+    message: ["暂无消息", "No messages"],
   },
   battery: {
     icon: "battery-half-outline",
-    message: "No battery data on",
-    hint: "Is your battery driver publishing sensor_msgs/BatteryState?",
+    message: ["暂无电池数据", "No battery data"],
+    hint: ["检查电池驱动是否发布 sensor_msgs/BatteryState。", "Check whether the battery driver publishes sensor_msgs/BatteryState."],
   },
   pointcloud3d: {
     icon: "cube-outline",
-    message: "No registered point cloud on",
-    hint: "Start 3D mapping to begin the live preview.",
+    message: ["暂无配准点云", "No registered point cloud"],
+    hint: ["开始 3D 建图后可查看实时预览。", "Start 3D mapping to see the live preview."],
   },
 };
 
@@ -72,33 +71,33 @@ export function WidgetEmptyState({
   topicName,
   hint: hintOverride,
 }: Props) {
+  const { theme, styles } = useThemeStyles(createStyles);
   const [showGuide, setShowGuide] = useState(false);
   const language = useSettingsStore((s) => s.language);
+  const index = language === 'zh' ? 0 : 1;
   const help = WIDGET_HELP[widgetType] ?? {
-    icon: "help-circle-outline",
-    message: "No data on",
-    hint: "",
+    icon: "help-circle-outline" as const,
+    message: ["暂无数据", "No data"],
+    hint: undefined,
   };
-
-  const hasTopicInMessage = help.message.endsWith("on");
+  const detail = hintOverride ?? help.hint?.[index];
 
   return (
     <View style={styles.container}>
-      <Ionicons
-        name={help.icon as any}
-        size={32}
-        color={theme.colors.textMuted}
-      />
-      <Text style={styles.message}>
-        {hasTopicInMessage ? `${help.message} ${topicName}` : help.message}
-      </Text>
-      {(hintOverride ?? help.hint) ? (
-        <Text style={styles.hint}>{hintOverride ?? help.hint}</Text>
+      <View style={styles.iconTile}>
+        <Ionicons name={help.icon} size={23} color={theme.colors.accentPrimary} />
+      </View>
+      <Text style={styles.message}>{help.message[index]}</Text>
+      {topicName && widgetType !== 'tf-tree' ? (
+        <Text style={styles.topic} numberOfLines={1} ellipsizeMode="middle">{topicName}</Text>
       ) : null}
+      {detail ? <Text style={styles.hint} numberOfLines={2}>{detail}</Text> : null}
       <TouchableOpacity
         style={styles.guideButton}
         onPress={() => setShowGuide(true)}
+        accessibilityRole="button"
       >
+        <Ionicons name="help-circle-outline" size={16} color={theme.colors.accentPrimary} />
         <Text style={styles.guideText}>{language === 'zh' ? '查看连接帮助' : 'Connection help'}</Text>
       </TouchableOpacity>
       <SetupGuide visible={showGuide} onClose={() => setShowGuide(false)} />
@@ -106,22 +105,27 @@ export function WidgetEmptyState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
-    gap: 8,
-    backgroundColor: theme.colors.bgBase,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 4,
+    backgroundColor: theme.colors.bgInset,
   },
-  message: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-    textAlign: "center",
-    marginTop: 8,
+  iconTile: {
+    width: 40,
+    height: 40,
+    borderRadius: theme.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.accentPrimaryMuted,
+    marginBottom: 2,
   },
+  message: { ...theme.typography.headingSm, color: theme.colors.textPrimary, textAlign: 'center' },
+  topic: { ...theme.typography.monoXs, color: theme.colors.textSecondary, textAlign: 'center', maxWidth: '100%' },
   hint: {
     fontSize: 12,
     lineHeight: 17,
@@ -129,14 +133,16 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   guideButton: {
-    marginTop: 12,
-    minHeight: 42,
-    justifyContent: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 16,
+    marginTop: 5,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
     borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.bgElevated,
   },
   guideText: {
     fontSize: 12,

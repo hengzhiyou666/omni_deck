@@ -1,13 +1,16 @@
+import { useThemeStyles } from '../../hooks/useAppTheme';
+import type { AppTheme } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NetworkSettings } from '../../components/NetworkSettings';
+import { BluetoothConnect } from '../../components/BluetoothConnect';
 import { ConnectionForm } from '../../components/ConnectionForm';
 import { ProductButton, ProductCard, ProductHeader, SectionHeader, StatusPill } from '../../components/ProductUI';
 import { SavedConnections } from '../../components/SavedConnections';
 import { SetupGuide } from '../../components/SetupGuide';
-import { theme } from '../../constants/theme';
 import { useOrientation } from '../../hooks/useOrientation';
 import { useProductCopy } from '../../lib/product-copy';
 import { useOnboardingStore } from '../../stores/useOnboardingStore';
@@ -19,15 +22,21 @@ function displayHost(url: string): string {
 }
 
 export default function DeviceScreen() {
+  const { theme, styles } = useThemeStyles(createStyles);
   const router = useRouter();
-  const { pc } = useProductCopy();
-  const { isLandscape } = useOrientation();
+  const { pc, language } = useProductCopy();
+  const { isLandscape, screenWidth } = useOrientation();
+  const wide = isLandscape && screenWidth >= 720;
   const connection = useRosStore((s) => s.connection);
   const transportType = useRosStore((s) => s.transportType);
   const disconnect = useRosStore((s) => s.disconnect);
+  const [showManual, setShowManual] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showNetwork, setShowNetwork] = useState(false);
+  useEffect(() => { if (connection.status === 'connected' && transportType === 'ble') setShowNetwork(true); }, [connection.status, transportType]);
   const connected = connection.status === 'connected';
   const demo = connection.url.startsWith('demo://');
+  const transportLabel = transportType === 'ble' ? 'Bluetooth' : transportType === 'foxglove' ? 'Foxglove' : demo ? 'Demo' : 'Rosbridge';
 
   const openDemo = () => {
     useRosStore.getState().setTransportType('demo');
@@ -55,54 +64,67 @@ export default function DeviceScreen() {
         )}
       />
       <ScrollView contentContainerStyle={[styles.content, isLandscape && styles.landscapeContent]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={[styles.columns, isLandscape && styles.columnsLandscape]}>
-          <View style={styles.column}>
-            {connected ? (
-              <>
-                <SectionHeader title={pc('device.active')} />
-                <ProductCard emphasized>
-                  <View style={styles.activeTop}>
-                    <View style={styles.deviceIcon}><Ionicons name="hardware-chip" size={24} color={theme.colors.accentPrimary} /></View>
-                    <View style={styles.activeCopy}>
-                      <Text style={styles.deviceName}>{displayHost(connection.url)}</Text>
-                      <Text style={styles.deviceAddress} numberOfLines={1}>{connection.url}</Text>
-                    </View>
-                    <StatusPill label={demo ? 'DEMO' : 'ONLINE'} tone={demo ? 'warning' : 'success'} />
+        {connected ? (
+          <View>
+            <SectionHeader title={pc('device.active')} />
+            <ProductCard style={[styles.activeCard, wide && styles.activeCardWide]}>
+              <View style={[styles.activeTop, wide && styles.activeTopWide]}>
+                <View style={styles.deviceIcon}><Ionicons name="hardware-chip-outline" size={26} color={theme.colors.accentPrimary} /></View>
+                <View style={styles.activeCopy}>
+                  <View style={styles.activeNameRow}>
+                    <Text style={styles.deviceName} numberOfLines={1}>{displayHost(connection.url)}</Text>
+                    <StatusPill label={demo ? pc('home.demoRobot') : pc('home.online')} tone={demo ? 'warning' : 'success'} />
                   </View>
-                  <View style={styles.connectionDetail}>
-                    <Ionicons name="git-network-outline" size={17} color={theme.colors.textMuted} />
-                    <Text style={styles.connectionDetailText}>{pc('device.connectedVia', { transport: transportType === 'foxglove' ? 'Foxglove' : demo ? 'Demo' : 'Rosbridge' })}</Text>
-                  </View>
-                  <ProductButton label={pc('device.disconnect')} icon="power-outline" variant="danger" onPress={disconnect} />
-                </ProductCard>
-              </>
-            ) : null}
-
+                  <Text style={styles.deviceAddress} numberOfLines={1}>{connection.url}</Text>
+                </View>
+              </View>
+              <View style={[styles.activeFooter, wide && styles.activeFooterWide]}>
+                <View style={styles.connectionDetail}>
+                  <Ionicons name={transportType === 'ble' ? 'bluetooth' : 'git-network-outline'} size={17} color={theme.colors.textMuted} />
+                  <Text style={styles.connectionDetailText}>{pc('device.connectedVia', { transport: transportLabel })}</Text>
+                </View>
+                <ProductButton label={pc('device.disconnect')} icon="power-outline" variant="danger" compact onPress={disconnect} />
+              </View>
+            </ProductCard>
+          </View>
+        ) : null}
+        <View style={[styles.columns, wide && styles.columnsLandscape]}>
+          <View style={[styles.column, wide && styles.connectColumn]}>
             <SectionHeader title={pc('device.add')} />
-            <Text style={styles.sectionHint}>{pc('device.addHint')}</Text>
             <ProductCard style={styles.formCard}>
-              <ConnectionForm />
+              <BluetoothConnect />
+              <View style={styles.connectionActions}>
+                <ProductButton label={language === 'zh' ? '手动输入连接地址' : 'Enter connection address'} icon={showManual ? 'chevron-up-outline' : 'chevron-down-outline'} variant="ghost" compact onPress={() => setShowManual(!showManual)} />
+                <ProductButton label={language === 'zh' ? '网络与传输' : 'Network & streaming'} icon="wifi-outline" variant="secondary" compact onPress={() => setShowNetwork(true)} />
+              </View>
+              {showManual && (
+                <View style={styles.manualPanel}>
+                  <Text style={styles.sectionHint}>{pc('device.addHint')}</Text>
+                  <ConnectionForm />
+                </View>
+              )}
             </ProductCard>
           </View>
 
-          <View style={styles.column}>
-            <SectionHeader title={pc('device.demo')} />
-            <ProductCard>
+          <View style={[styles.column, wide && styles.supportColumn]}>
+            <SavedConnections onSelect={selectSaved} />
+            <ProductCard style={styles.supportCard}>
               <View style={styles.demoTop}>
                 <View style={styles.demoIllustration}>
-                  <Ionicons name="scan-outline" size={30} color={theme.colors.statusConnecting} />
+                  <Ionicons name="scan-outline" size={23} color={theme.colors.accentPrimary} />
                 </View>
                 <View style={styles.demoCopy}>
                   <Text style={styles.demoTitle}>{pc('device.demo')}</Text>
                   <Text style={styles.demoText}>{pc('device.demoHint')}</Text>
                 </View>
               </View>
-              <ProductButton label={pc('device.openDemo')} icon="play" variant="secondary" disabled={demo && connected} onPress={openDemo} />
+              <View style={styles.secondaryActions}>
+                <ProductButton label={pc('device.openDemo')} icon="play" variant="secondary" compact disabled={demo && connected} onPress={openDemo} />
+              </View>
             </ProductCard>
-            <SectionHeader title={pc('device.guide')} />
-            <ProductCard>
+            <ProductCard style={styles.supportCard}>
               <View style={styles.demoTop}>
-                <View style={styles.securityIcon}><Ionicons name="shield-checkmark-outline" size={27} color={theme.colors.statusConnected} /></View>
+                <View style={styles.helpIcon}><Ionicons name="book-outline" size={22} color={theme.colors.textSecondary} /></View>
                 <View style={styles.demoCopy}>
                   <Text style={styles.demoTitle}>{pc('device.guide')}</Text>
                   <Text style={styles.demoText}>{pc('device.addHint')}</Text>
@@ -113,37 +135,59 @@ export default function DeviceScreen() {
                 <ProductButton label={pc('tabs.settings')} icon="shield-outline" variant="ghost" compact onPress={() => router.push('/(tabs)/settings')} />
               </View>
             </ProductCard>
-            <SavedConnections onSelect={selectSaved} />
           </View>
         </View>
       </ScrollView>
+      <Modal visible={showNetwork} animationType="slide" onRequestClose={() => setShowNetwork(false)}>
+        <SafeAreaView style={styles.safe}>
+          <ScrollView contentContainerStyle={[styles.content, styles.modalContent]} keyboardShouldPersistTaps="handled">
+            <View style={styles.modalBack}>
+              <ProductButton label={language === 'zh' ? '返回设备' : 'Back to device'} icon="arrow-back" variant="ghost" onPress={() => setShowNetwork(false)} />
+            </View>
+            <NetworkSettings onConnected={() => { setShowNetwork(false); router.push('/(tabs)/control'); }} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
       <SetupGuide visible={showGuide} onClose={() => setShowGuide(false)} onTryDemo={openDemo} />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.bgBase },
-  content: { paddingHorizontal: 18, paddingBottom: 32, width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center' },
-  landscapeContent: { maxWidth: 1120, paddingHorizontal: 24 },
+  content: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing['3xl'], width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center' },
+  landscapeContent: { maxWidth: 1120, paddingHorizontal: theme.spacing['2xl'] },
+  modalContent: { paddingTop: theme.spacing.sm },
+  modalBack: { alignSelf: 'flex-start', marginBottom: theme.spacing.sm },
   columns: { flexDirection: 'column' },
-  columnsLandscape: { flexDirection: 'row', gap: 20 },
-  column: { flex: 1, minWidth: 0 },
+  columnsLandscape: { flexDirection: 'row', gap: theme.spacing.xl },
+  column: { minWidth: 0 },
+  connectColumn: { flex: 1.12 },
+  supportColumn: { flex: 1 },
   helpButton: { width: theme.sizes.touchTarget, height: theme.sizes.touchTarget, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgElevated, borderWidth: 1, borderColor: theme.colors.borderSubtle },
-  activeTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  deviceIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
+  activeCard: { gap: theme.spacing.md },
+  activeCardWide: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  activeTop: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, flexShrink: 1, minWidth: 0 },
+  activeTopWide: { flex: 1 },
+  deviceIcon: { width: 52, height: 52, borderRadius: theme.radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
   activeCopy: { flex: 1, minWidth: 0 },
-  deviceName: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  deviceAddress: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 3 },
-  connectionDetail: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 16, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.colors.borderSubtle },
-  connectionDetailText: { ...theme.typography.bodySm, color: theme.colors.textSecondary },
-  sectionHint: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: -4, marginBottom: 10 },
-  formCard: { padding: 0, overflow: 'hidden' },
-  demoTop: { flexDirection: 'row', alignItems: 'center', gap: 13, marginBottom: 16 },
-  demoIllustration: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.statusConnectingGlow },
-  securityIcon: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.statusConnectedGlow },
+  activeNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: theme.spacing.sm },
+  deviceName: { ...theme.typography.headingMd, color: theme.colors.textPrimary, flexShrink: 1 },
+  deviceAddress: { ...theme.typography.monoSm, color: theme.colors.textMuted, marginTop: 3 },
+  activeFooter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, paddingTop: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderDefault },
+  activeFooterWide: { paddingTop: 0, borderTopWidth: 0 },
+  connectionDetail: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, flexShrink: 1 },
+  connectionDetailText: { ...theme.typography.bodySm, color: theme.colors.textSecondary, flexShrink: 1 },
+  sectionHint: { ...theme.typography.bodySm, color: theme.colors.textMuted },
+  formCard: { gap: theme.spacing.lg },
+  connectionActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderDefault },
+  manualPanel: { gap: theme.spacing.md, padding: theme.spacing.md, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset },
+  supportCard: { gap: theme.spacing.md, marginTop: theme.spacing.lg },
+  demoTop: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  demoIllustration: { width: 44, height: 44, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
+  helpIcon: { width: 44, height: 44, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgSurface },
   demoCopy: { flex: 1, minWidth: 0 },
-  demoTitle: { fontSize: 15, color: theme.colors.textPrimary, fontWeight: '600' },
-  demoText: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 4 },
-  secondaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  demoTitle: { ...theme.typography.headingSm, color: theme.colors.textPrimary },
+  demoText: { ...theme.typography.bodySm, color: theme.colors.textMuted, marginTop: 3 },
+  secondaryActions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
 });
