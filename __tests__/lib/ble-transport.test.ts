@@ -14,6 +14,17 @@ jest.mock('../../modules/expo-robot-ble/src', () => ({
   get robotBle() { return native; }, requestBlePermission: jest.fn(async () => {}),
 }));
 import { BleTransport } from '../../lib/ble-transport';
+import { OMNI_BASE_FRAME } from '../../lib/frames';
+import { payloadSize } from '../../lib/network-traffic';
+import { buildTeleopCommandMessage } from '../../lib/ros';
+import { OMNI_TELEOP_TOPIC, TELEOP_COMMAND_MESSAGE_TYPE } from '../../lib/teleop';
+
+const clientId = 'app-mft8tv35-z9x8c7v6';
+const motion = {
+  linear: { x: 0.34020342838053086, y: -0.023203428380530867, z: 0 },
+  angular: { x: 0, y: 0, z: 0.6500426731072206 },
+};
+const stopped = { linear: { x: 0, y: 0, z: 0 }, angular: { x: 0, y: 0, z: 0 } };
 
 describe('BLE cockpit transport', () => {
   let transport: BleTransport;
@@ -84,5 +95,32 @@ describe('BLE cockpit transport', () => {
     finish(); await Promise.resolve(); await Promise.resolve();
     const sent = native.write.mock.calls.map(([s]) => JSON.parse(s)).filter((m) => m.op === 'publish');
     expect(sent.map((m) => m.msg)).toEqual([{ sequence: 1, x: 0.2 }, { sequence: 51, x: 0 }]);
+  });
+  it('sends the full joystick message to gateways that do not advertise compact writes', () => {
+    const command = buildTeleopCommandMessage(motion, OMNI_BASE_FRAME, clientId, 1);
+    transport.publish(OMNI_TELEOP_TOPIC, TELEOP_COMMAND_MESSAGE_TYPE, command);
+    const frame = native.write.mock.calls.at(-1)![0];
+    expect(JSON.parse(frame)).toEqual({ op: 'publish', topic: OMNI_TELEOP_TOPIC, msg: command });
+    expect(payloadSize(frame + '\n')).toBeGreaterThan(180);
+  });
+  it('sends typical three-axis joystick and zero release in one write each without reordering them', async () => {
+    receive({ op: 'hello', teleop_compact: 1, topics: [] });
+    let finish!: () => void;
+    native.write.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const command = buildTeleopCommandMessage(motion, OMNI_BASE_FRAME, clientId, 1);
+    const release = buildTeleopCommandMessage(stopped, OMNI_BASE_FRAME, clientId, 3);
+    transport.publish(OMNI_TELEOP_TOPIC, TELEOP_COMMAND_MESSAGE_TYPE, command);
+    transport.publish(OMNI_TELEOP_TOPIC, TELEOP_COMMAND_MESSAGE_TYPE, { ...command, sequence: 2 });
+    transport.publish(OMNI_TELEOP_TOPIC, TELEOP_COMMAND_MESSAGE_TYPE, release);
+    expect(native.write).toHaveBeenCalledTimes(2); // Handshake and in-flight motion.
+    finish(); await Promise.resolve(); await Promise.resolve();
+    const frames = native.write.mock.calls.slice(1).map(([frame]) => frame);
+    expect(frames.map((frame) => JSON.parse(frame))).toEqual([
+      { op: 'teleop', v: [clientId, 1, command.header.stamp.sec, command.header.stamp.nanosec,
+        OMNI_BASE_FRAME, motion.linear.x, motion.linear.y, 0, 0, 0, motion.angular.z] },
+      { op: 'teleop', v: [clientId, 3, release.header.stamp.sec, release.header.stamp.nanosec,
+        OMNI_BASE_FRAME, 0, 0, 0, 0, 0, 0] },
+    ]);
+    expect(frames.every((frame) => payloadSize(frame + '\n') <= 180)).toBe(true);
   });
 });

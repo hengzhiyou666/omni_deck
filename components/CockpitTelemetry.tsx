@@ -17,6 +17,12 @@ const SLAM_NAMES = [
   ['停止中', 'Stopping'], ['建图／定位错误', 'SLAM error'],
 ];
 type BodyPosition = { x: number; y: number; z: number; frame: string; received: number };
+type ResourceStatus = { cpu: number | null; memory: number | null; received: number };
+
+function asPercent(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
+    ? Math.round(value) : null;
+}
 
 export function CockpitTelemetry({ zh }: { zh: boolean }) {
   const { theme, styles } = useThemeStyles(createStyles);
@@ -33,9 +39,10 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
   const [local, setLocal] = useState<BodyPosition | null>(null);
   const [now, setNow] = useState(Date.now());
   const [bleBattery, setBleBattery] = useState<{ value: number; received: number } | null>(null);
+  const [resources, setResources] = useState<ResourceStatus | null>(null);
   const [slamError, setSlamError] = useState('');
   useEffect(() => {
-    setSlam(null); setGlobal(null); setLocal(null); setSlamError(''); setBleBattery(null);
+    setSlam(null); setGlobal(null); setLocal(null); setSlamError(''); setBleBattery(null); setResources(null);
     let active = true;
     if (!transport || connection !== 'connected') return;
     const subscribePose = (topic: string, frame: string, update: (p: BodyPosition) => void) =>
@@ -48,6 +55,14 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
         update({ ...p, frame, received: Date.now() });
       });
     const subscriptions = [
+      transport.subscribe('/omni/robot/resources', 'std_msgs/msg/String', (message) => {
+        if (!active || typeof message?.data !== 'string') return;
+        try {
+          const value = JSON.parse(message.data);
+          if (!value || typeof value !== 'object') return;
+          setResources({ cpu: asPercent(value.cpu_percent), memory: asPercent(value.memory_used_percent), received: Date.now() });
+        } catch {}
+      }),
       transport.subscribe('/omni/slam/mapping_body_path', 'nav_msgs/msg/Path', (message: any) => {
         if (!active || useAutonomyRuntimeStore.getState().status?.mode !== 1 || message?.header?.frame_id !== OMNI_MAP_FRAME) return;
         const poses = message.poses;
@@ -96,6 +111,9 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
   const batteryText = connected && ble && bleBattery && now - bleBattery.received < 15000 ? `${Math.round(bleBattery.value)}%`
     : connected && !robotStale && Number.isFinite(battery) && battery! >= 0 && battery! <= 100
     ? `${Math.round(battery!)}%` : '—';
+  const freshResources = connected && resources && now - resources.received < 4000 ? resources : null;
+  const cpuText = freshResources?.cpu == null ? '—' : `${freshResources.cpu}%`;
+  const memoryText = freshResources?.memory == null ? '—' : `${freshResources.memory}%`;
   return (
     <View style={styles.panel} pointerEvents="box-none">
       <View style={styles.summary} pointerEvents="none">
@@ -106,10 +124,16 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
         <View style={styles.divider} />
         <Text style={styles.text} numberOfLines={1}>{authorityText[authority] || authority}</Text>
       </View>
-      <Text style={styles.position} numberOfLines={1}>
-        {position ? `X ${position.x.toFixed(2)}  Y ${position.y.toFixed(2)}  Z ${position.z.toFixed(2)} m (${position.frame})`
-          : (zh ? 'X —  Y —  Z —（位姿未更新）' : 'X —  Y —  Z — (pose stale)')}
-      </Text>
+      <View style={styles.summary} pointerEvents="none">
+        <Text style={[styles.position, styles.coordinates]} numberOfLines={1}>
+          {position ? `X ${position.x.toFixed(2)}  Y ${position.y.toFixed(2)}  Z ${position.z.toFixed(2)} m (${position.frame})`
+            : (zh ? 'X —  Y —  Z —（位姿未更新）' : 'X —  Y —  Z — (pose stale)')}
+        </Text>
+        <View style={styles.divider} />
+        <Text style={styles.resources} numberOfLines={1}>
+          CPU {cpuText} · {zh ? '内存' : 'RAM'} {memoryText}
+        </Text>
+      </View>
       {error ? (
         <Pressable accessibilityRole="button" accessibilityLabel={zh ? '查看异常详情' : 'View fault details'}
           onPress={() => Alert.alert(zh ? '机器人状态详情' : 'Robot status details', faults.join('\n\n'))}
@@ -129,6 +153,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   divider: { width: 1, height: 10, backgroundColor: theme.colors.borderDefault },
   text: { flexShrink: 1, color: theme.colors.textPrimary, fontSize: 11, fontWeight: '600' },
   position: { color: theme.colors.textSecondary, fontSize: 10, fontVariant: ['tabular-nums'] },
+  coordinates: { flexShrink: 1 },
+  resources: { flexShrink: 0, color: theme.colors.textSecondary, fontSize: 10, fontWeight: '600', fontVariant: ['tabular-nums'] },
   fault: { maxWidth: 410, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 9, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: theme.colors.statusErrorGlow },
   error: { color: theme.colors.statusError },
 });

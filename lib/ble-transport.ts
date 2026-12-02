@@ -1,6 +1,19 @@
 import { countPayload } from './network-traffic';
 import { robotBle, requestBlePermission } from '../modules/expo-robot-ble/src';
+import type { TeleopCommandMessage } from '../types/ros';
+import { OMNI_TELEOP_TOPIC } from './teleop';
 import type { Subscription, TopicInfo, Transport, TransportStatus } from './transport';
+
+function compactTeleopMessage(message: Partial<TeleopCommandMessage> | null | undefined) {
+  const { header, twist, client_id, sequence } = message ?? {};
+  if (!header?.stamp || !twist?.linear || !twist?.angular) return null;
+  const { stamp, frame_id } = header;
+  const { linear, angular } = twist;
+  const axes = [linear.x, linear.y, linear.z, angular.x, angular.y, angular.z];
+  if (typeof client_id !== 'string' || typeof frame_id !== 'string' || !Number.isSafeInteger(sequence) ||
+      !Number.isInteger(stamp.sec) || !Number.isInteger(stamp.nanosec) || !axes.every(Number.isFinite)) return null;
+  return { op: 'teleop', v: [client_id, sequence, stamp.sec, stamp.nanosec, frame_id, ...axes] };
+}
 
 /** Same cockpit APIs, carried over GATT instead of WebSocket. */
 export class BleTransport implements Transport {
@@ -13,6 +26,7 @@ export class BleTransport implements Transport {
   private sequence = 0;
   private hello: (() => void) | null = null;
   private readonly = false;
+  private compactTeleop = false;
   private teleopSending = false;
   private latestTeleop: Record<string, unknown> | null = null;
 
@@ -53,6 +67,7 @@ export class BleTransport implements Transport {
     try { message = JSON.parse(data); } catch { return; }
     if (message.op === 'hello') {
       this.topics = message.topics ?? []; this.readonly = !!message.readonly;
+      this.compactTeleop = message.teleop_compact === 1;
       this.hello?.(); this.hello = null;
     } else if (message.op === 'publish') {
       this.subscriptions.get(message.topic)?.forEach((cb) => cb(message.msg));
@@ -89,10 +104,10 @@ export class BleTransport implements Transport {
   publish(topic: string, _type: string, msg: any) {
     if (this.readonly) throw new Error('只读验证中，控制未启用 / Read-only verification');
     const message = { op: 'publish', topic, msg };
-    if (topic === '/omni/control/teleop') {
+    if (topic === OMNI_TELEOP_TOPIC) {
       // Acknowledged BLE writes can be slower than the cockpit update loop.
       // Keep only the newest unsent velocity, including release-to-zero.
-      this.latestTeleop = message;
+      this.latestTeleop = (this.compactTeleop ? compactTeleopMessage(msg) : null) ?? message;
       void this.flushTeleop();
     } else {
       void this.send(message).catch(() => this.disconnect());
