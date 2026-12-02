@@ -15,7 +15,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { EmptyState, InlineNotice, Metric, ProductButton, ProductCard, ProductHeader, SectionHeader, StatusPill } from '../../components/ProductUI';
 import { RouteCheckpointEditor } from '../../components/RouteCheckpointEditor';
-import { theme } from '../../constants/theme';
 import { createMissionRequestEnvelope } from '../../lib/autonomy-runtime';
 import { useOrientation } from '../../hooks/useOrientation';
 import { useTranslation, type TranslationKey } from '../../lib/i18n';
@@ -90,12 +89,13 @@ const ROUTE_BLOCK_LABELS: Record<RouteDispatchBlockReason, TranslationKey> = {
   malformed_route: 'mission.routeMalformed',
 };
 
-function stateColor(state: number): string {
+function stateColor(theme: AppTheme, state: number): string {
   switch (state) {
     case MISSION_STATE.PENDING:
     case MISSION_STATE.EXECUTING:
       return theme.colors.accentPrimary;
     case MISSION_STATE.PAUSED:
+    case MISSION_STATE.INTERRUPTED:
       return theme.colors.statusConnecting;
     case MISSION_STATE.SUCCEEDED:
       return theme.colors.statusConnected;
@@ -106,6 +106,22 @@ function stateColor(state: number): string {
   }
 }
 
+function eventColor(theme: AppTheme, event: number): string {
+  switch (event) {
+    case MISSION_EVENT.SUCCEEDED:
+      return theme.colors.statusConnected;
+    case MISSION_EVENT.FAILED:
+      return theme.colors.statusError;
+    case MISSION_EVENT.PAUSED:
+    case MISSION_EVENT.INTERRUPTED:
+      return theme.colors.statusConnecting;
+    case MISSION_EVENT.CANCELED:
+      return theme.colors.statusDisconnected;
+    default:
+      return theme.colors.accentPrimary;
+  }
+}
+
 export default function MissionTab() {
   const { theme, styles } = useThemeStyles(createStyles);
   const status = useRosStore((s) => s.connection.status);
@@ -113,7 +129,7 @@ export default function MissionTab() {
   const url = useRosStore((s) => s.connection.url);
   const { t, language } = useTranslation();
   const router = useRouter();
-  const { isLandscape } = useOrientation();
+  const { isLandscape, screenWidth } = useOrientation();
   const [checkpointEditorOpen, setCheckpointEditorOpen] = useState(false);
 
   const routes = useMissionStore((s) => s.routes);
@@ -365,6 +381,9 @@ export default function MissionTab() {
   const progress = mission && missionState !== MISSION_STATE.NONE
     ? Math.max(0, Math.min(1, mission.progress || 0))
     : 0;
+  const progressPercent = Math.round(progress * 100);
+  const progressLabel = language === 'zh' ? '巡检进度' : 'Inspection progress';
+  const wideSummary = isLandscape && screenWidth >= 820;
 
   return (
     <SafeAreaView style={styles.safe} edges={isLandscape ? [] : ['top']}>
@@ -382,28 +401,62 @@ export default function MissionTab() {
           {lastError ? <InlineNotice title={language === 'zh' ? '任务操作失败' : 'Mission action failed'} message={lastError} tone="danger" actionLabel={language === 'zh' ? '关闭' : 'Dismiss'} onAction={() => useMissionStore.getState().setError(null)} /> : null}
           {missionStatusStale || robotStateStale ? <InlineNotice title={language === 'zh' ? '状态已过期' : 'Status is stale'} message={language === 'zh' ? '正在等待 Mission Manager 和机器人的新心跳，期间已禁止派发和任务控制。' : 'Waiting for fresh Mission Manager and robot heartbeats. Dispatch and mission control are disabled.'} tone="warning" /> : null}
 
-          <SectionHeader title={t('mission.missionCard')} />
-          {missionState === MISSION_STATE.NONE ? (
-            <ProductCard><View style={styles.noMissionRow}><View style={styles.routeIcon}><Ionicons name="checkmark-circle-outline" size={22} color={theme.colors.statusConnected} /></View><View style={styles.routeMain}><Text style={styles.noMissionTitle}>{t('mission.noActiveMission')}</Text><Text style={styles.muted}>{language === 'zh' ? '选择下方路线即可开始新的巡检。' : 'Choose a route below to start a new inspection.'}</Text></View></View></ProductCard>
-          ) : (
-            <ProductCard emphasized>
-              <View style={styles.cardRow}><View style={styles.routeMain}><Text style={styles.activeRoute}>{mission?.route_id || mission?.mission_id}</Text><Text style={styles.activeMeta} numberOfLines={1}>{mission?.mission_id}</Text></View><StatusPill label={t(STATE_LABELS[missionState] ?? 'mission.state.none')} tone={missionState === MISSION_STATE.PAUSED ? 'warning' : missionState === MISSION_STATE.FAILED ? 'danger' : missionState === MISSION_STATE.SUCCEEDED ? 'success' : 'primary'} /></View>
-              <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: stateColor(missionState) }]} /></View>
-              <View style={styles.cardRow}><Text style={styles.progressLabel}>{language === 'zh' ? '巡检进度' : 'Inspection progress'}</Text><Text style={styles.progressValue}>{Math.round(progress * 100)}%</Text></View>
-              {mission?.current_checkpoint_id ? <Text style={styles.checkpointNow}>{language === 'zh' ? '当前检查点' : 'Checkpoint'} · {mission.current_checkpoint_id}</Text> : null}
-              {mission?.status_text ? <Text style={styles.cardReason}>{mission.status_text}</Text> : null}
-              {mission?.reason_text ? <Text style={styles.cardReason}>{mission.reason_text}</Text> : null}
-              {missionActive ? <View style={styles.controlRow}><ProductButton label={t('mission.pause')} icon="pause" variant="secondary" disabled={controlling || missionState === MISSION_STATE.PAUSED} onPress={() => void runControl((mid) => pauseMission(transport!, mid))} /><ProductButton label={t('mission.resume')} icon="play" variant="secondary" disabled={controlling || missionState !== MISSION_STATE.PAUSED} onPress={() => void runControl((mid) => resumeMission(transport!, mid))} /><ProductButton label={t('mission.cancel')} icon="stop" variant="danger" disabled={controlling} onPress={onCancelPress} /></View> : null}
-            </ProductCard>
-          )}
+          <View style={[styles.summary, wideSummary && styles.summaryWide]}>
+            <View style={[styles.summarySection, wideSummary && styles.missionSectionWide]}>
+              <SectionHeader title={t('mission.missionCard')} />
+              {missionState === MISSION_STATE.NONE ? (
+                <ProductCard style={styles.noMissionCard}>
+                  <View style={styles.noMissionRow}>
+                    <View style={styles.noMissionIcon}><Ionicons name="checkmark-circle-outline" size={24} color={theme.colors.statusConnected} /></View>
+                    <View style={styles.routeMain}>
+                      <Text style={styles.noMissionTitle}>{t('mission.noActiveMission')}</Text>
+                      <Text style={styles.muted}>{language === 'zh' ? '选择下方路线即可开始新的巡检。' : 'Choose a route below to start a new inspection.'}</Text>
+                    </View>
+                  </View>
+                </ProductCard>
+              ) : (
+                <ProductCard emphasized style={styles.missionCard}>
+                  <View style={styles.cardRow}>
+                    <View style={styles.routeMain}>
+                      <Text style={styles.activeRoute}>{mission?.route_id || mission?.mission_id}</Text>
+                      <Text style={styles.activeMeta} numberOfLines={1}>{mission?.mission_id}</Text>
+                    </View>
+                    <StatusPill
+                      label={t(STATE_LABELS[missionState] ?? 'mission.state.none')}
+                      tone={missionState === MISSION_STATE.PAUSED || missionState === MISSION_STATE.INTERRUPTED ? 'warning' : missionState === MISSION_STATE.FAILED ? 'danger' : missionState === MISSION_STATE.SUCCEEDED ? 'success' : missionState === MISSION_STATE.CANCELED ? 'neutral' : 'primary'}
+                    />
+                  </View>
+                  <View style={styles.progressPanel}>
+                    <View style={styles.progressRow}>
+                      <Text style={styles.progressLabel}>{progressLabel}</Text>
+                      <Text style={[styles.progressValue, { color: stateColor(theme, missionState) }]}>{progressPercent}%</Text>
+                    </View>
+                    <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityLabel={progressLabel} accessibilityValue={{ min: 0, max: 100, now: progressPercent }}>
+                      <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: stateColor(theme, missionState) }]} />
+                    </View>
+                  </View>
+                  {mission?.current_checkpoint_id ? <Text style={styles.checkpointNow}>{language === 'zh' ? '当前检查点' : 'Checkpoint'} · {mission.current_checkpoint_id}</Text> : null}
+                  {mission?.status_text ? <Text style={styles.cardReason}>{mission.status_text}</Text> : null}
+                  {mission?.reason_text ? <Text style={styles.cardReason}>{mission.reason_text}</Text> : null}
+                  {missionActive ? <View style={styles.controlRow}>
+                    <ProductButton label={t('mission.pause')} icon="pause" variant="secondary" disabled={controlling || missionState === MISSION_STATE.PAUSED} onPress={() => void runControl((mid) => pauseMission(transport!, mid))} />
+                    <ProductButton label={t('mission.resume')} icon="play" variant={missionState === MISSION_STATE.PAUSED ? 'primary' : 'secondary'} disabled={controlling || missionState !== MISSION_STATE.PAUSED} onPress={() => void runControl((mid) => resumeMission(transport!, mid))} />
+                    <ProductButton label={t('mission.cancel')} icon="stop" variant="danger" disabled={controlling} onPress={onCancelPress} />
+                  </View> : null}
+                </ProductCard>
+              )}
+            </View>
 
-          <SectionHeader title={t('mission.robot')} />
-          <ProductCard><View style={styles.robotMetrics}>
-            <Metric icon="navigate-circle-outline" label={language === 'zh' ? '定位' : 'Localization'} value={t(LOC_LABELS[freshRobotStrip?.localization_state ?? LOCALIZATION_STATE.UNKNOWN] ?? 'mission.loc.unknown')} tone={freshRobotStrip?.localization_state === LOCALIZATION_STATE.LOCALIZED ? 'success' : 'warning'} />
-            <Metric icon="map-outline" label={language === 'zh' ? '地图' : 'Map'} value={freshRobotStrip?.map_id || t('mission.none')} />
-            <Metric icon="battery-half-outline" label={language === 'zh' ? '电量' : 'Battery'} value={Number.isFinite(freshRobotStrip?.battery_percentage ?? NaN) ? `${Math.round(freshRobotStrip!.battery_percentage <= 1 ? freshRobotStrip!.battery_percentage * 100 : freshRobotStrip!.battery_percentage)}%` : t('mission.none')} />
-            <Metric icon="shield-checkmark-outline" label={language === 'zh' ? '安全' : 'Safety'} value={freshRobotStrip?.estop_latched ? t('mission.estop') : freshRobotStrip ? (language === 'zh' ? '正常' : 'Ready') : t('mission.none')} tone={freshRobotStrip?.estop_latched ? 'danger' : freshRobotStrip ? 'success' : 'warning'} />
-          </View></ProductCard>
+            <View style={[styles.summarySection, wideSummary && styles.robotSectionWide]}>
+              <SectionHeader title={t('mission.robot')} />
+              <ProductCard style={styles.robotCard}><View style={styles.robotMetrics}>
+                <Metric icon="navigate-circle-outline" label={language === 'zh' ? '定位' : 'Localization'} value={t(LOC_LABELS[freshRobotStrip?.localization_state ?? LOCALIZATION_STATE.UNKNOWN] ?? 'mission.loc.unknown')} tone={freshRobotStrip?.localization_state === LOCALIZATION_STATE.LOCALIZED ? 'success' : 'warning'} />
+                <Metric icon="map-outline" label={language === 'zh' ? '地图' : 'Map'} value={freshRobotStrip?.map_id || t('mission.none')} />
+                <Metric icon="battery-half-outline" label={language === 'zh' ? '电量' : 'Battery'} value={Number.isFinite(freshRobotStrip?.battery_percentage ?? NaN) ? `${Math.round(freshRobotStrip!.battery_percentage <= 1 ? freshRobotStrip!.battery_percentage * 100 : freshRobotStrip!.battery_percentage)}%` : t('mission.none')} />
+                <Metric icon="shield-checkmark-outline" label={language === 'zh' ? '安全' : 'Safety'} value={freshRobotStrip?.estop_latched ? t('mission.estop') : freshRobotStrip ? (language === 'zh' ? '正常' : 'Ready') : t('mission.none')} tone={freshRobotStrip?.estop_latched ? 'danger' : freshRobotStrip ? 'success' : 'warning'} />
+              </View></ProductCard>
+            </View>
+          </View>
 
           <SectionHeader
             title={t('mission.routes')}
@@ -425,13 +478,31 @@ export default function MissionTab() {
                 route.pointCount > 0 ? `${route.pointCount}${language === 'zh' ? '点' : ' pts'}` : '',
                 route.distanceM > 0 ? `${route.distanceM.toFixed(1)} m` : '',
               ].filter(Boolean).join(' · ');
-              return <TouchableOpacity key={route.routeId} style={[styles.routeRow, selected && styles.routeRowSelected, blocked && styles.routeRowBlocked]} activeOpacity={0.75} accessibilityState={{ disabled: blocked, selected }} onPress={() => {
-                if (blockReason) {
-                  useMissionStore.getState().setError(t(ROUTE_BLOCK_LABELS[blockReason]));
-                  return;
-                }
-                useMissionStore.getState().selectRoute(selected ? null : route.routeId);
-              }}><View style={[styles.routeIcon, selected && styles.routeIconSelected]}><Ionicons name={blocked ? 'warning-outline' : 'git-branch-outline'} size={19} color={blocked ? theme.colors.statusConnecting : selected ? theme.colors.accentPrimary : theme.colors.textSecondary} /></View><View style={styles.routeMain}><Text style={[styles.routeId, blocked && styles.routeIdBlocked]}>{route.routeId}</Text><Text style={styles.muted} numberOfLines={1}>{assetMeta}</Text>{blockReason ? <Text style={styles.routeBlockReason}>{t(ROUTE_BLOCK_LABELS[blockReason])}</Text> : null}</View><Ionicons name={selected ? 'checkmark-circle' : blocked ? 'alert-circle-outline' : 'ellipse-outline'} size={21} color={selected ? theme.colors.accentPrimary : blocked ? theme.colors.statusConnecting : theme.colors.borderDefault} /></TouchableOpacity>;
+              return (
+                <TouchableOpacity
+                  key={route.routeId}
+                  style={[styles.routeRow, selected && styles.routeRowSelected]}
+                  activeOpacity={0.75}
+                  accessibilityState={{ disabled: blocked, selected }}
+                  onPress={() => {
+                    if (blockReason) {
+                      useMissionStore.getState().setError(t(ROUTE_BLOCK_LABELS[blockReason]));
+                      return;
+                    }
+                    useMissionStore.getState().selectRoute(selected ? null : route.routeId);
+                  }}
+                >
+                  <View style={[styles.routeIcon, selected && styles.routeIconSelected, blocked && styles.routeIconBlocked]}>
+                    <Ionicons name={blocked ? 'warning-outline' : 'git-branch-outline'} size={19} color={blocked ? theme.colors.statusConnecting : selected ? theme.colors.accentPrimary : theme.colors.textSecondary} />
+                  </View>
+                  <View style={styles.routeMain}>
+                    <Text style={[styles.routeId, blocked && styles.routeIdBlocked]}>{route.routeId}</Text>
+                    <Text style={styles.muted} numberOfLines={2}>{assetMeta}</Text>
+                    {blockReason ? <Text style={styles.routeBlockReason}>{t(ROUTE_BLOCK_LABELS[blockReason])}</Text> : null}
+                  </View>
+                  <Ionicons name={selected ? 'checkmark-circle' : blocked ? 'alert-circle-outline' : 'ellipse-outline'} size={20} color={selected ? theme.colors.accentPrimary : blocked ? theme.colors.statusConnecting : theme.colors.textMuted} />
+                </TouchableOpacity>
+              );
             })}
             <View style={styles.routeActions}>
               <ProductButton
@@ -447,7 +518,23 @@ export default function MissionTab() {
           </ProductCard>
 
           <SectionHeader title={language === 'zh' ? '最近动态' : 'Recent activity'} />
-          {events.length === 0 ? <ProductCard><Text style={styles.muted}>{t('mission.noEvents')}</Text></ProductCard> : <ProductCard style={styles.eventsCard}>{events.map((event, index) => <View key={`${event.mission_id}-${event.sequence}`} style={[styles.eventRow, index === events.length - 1 && styles.eventRowLast]}><View style={styles.timeline}><View style={styles.timelineDot} />{index < events.length - 1 ? <View style={styles.timelineLine} /> : null}</View><View style={styles.eventCopy}><Text style={styles.eventLabel}>{t(EVENT_LABELS[event.event] ?? 'mission.event.dispatched')}</Text><Text style={styles.muted} numberOfLines={2}>{event.reason_text || event.mission_id}</Text></View><Text style={styles.eventSeq}>#{event.sequence}</Text></View>)}</ProductCard>}
+          {events.length === 0 ? <ProductCard><Text style={styles.muted}>{t('mission.noEvents')}</Text></ProductCard> : (
+            <ProductCard style={styles.eventsCard}>
+              {events.map((event, index) => (
+                <View key={`${event.mission_id}-${event.sequence}`} style={styles.eventRow}>
+                  <View style={styles.timeline}>
+                    <View style={[styles.timelineDot, { backgroundColor: eventColor(theme, event.event) }]} />
+                    {index < events.length - 1 ? <View style={styles.timelineLine} /> : null}
+                  </View>
+                  <View style={styles.eventCopy}>
+                    <Text style={styles.eventLabel}>{t(EVENT_LABELS[event.event] ?? 'mission.event.dispatched')}</Text>
+                    <Text style={styles.muted} numberOfLines={3}>{event.reason_text || event.mission_id}</Text>
+                  </View>
+                  <Text style={styles.eventSeq}>#{event.sequence}</Text>
+                </View>
+              ))}
+            </ProductCard>
+          )}
 
           {mission?.mission_id ? <>
             <SectionHeader
@@ -482,52 +569,62 @@ export default function MissionTab() {
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.bgBase },
-  scroll: { width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 32 },
-  scrollLandscape: { maxWidth: 960, paddingHorizontal: 24 },
-  muted: { color: theme.colors.textMuted, fontSize: 12, lineHeight: 17 },
-  noMissionRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  noMissionTitle: { fontSize: 15, fontWeight: '600', color: theme.colors.textPrimary, marginBottom: 3 },
-  cardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  scroll: { width: '100%', maxWidth: theme.sizes.contentMax, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32 },
+  scrollLandscape: { maxWidth: 1060, paddingHorizontal: 24 },
+  summary: { gap: 4 },
+  summaryWide: { flexDirection: 'row', alignItems: 'stretch', gap: theme.spacing.lg },
+  summarySection: { minWidth: 0 },
+  missionSectionWide: { flex: 1.35 },
+  robotSectionWide: { flex: 1 },
+  muted: { ...theme.typography.bodySm, color: theme.colors.textMuted },
+  noMissionCard: { flexGrow: 1, justifyContent: 'center', minHeight: 100 },
+  noMissionRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  noMissionIcon: { width: 44, height: 44, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.statusConnectedGlow },
+  noMissionTitle: { ...theme.typography.headingSm, color: theme.colors.textPrimary, marginBottom: 3 },
+  missionCard: { flexGrow: 1 },
+  robotCard: { flexGrow: 1, justifyContent: 'center' },
+  cardRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: theme.spacing.sm },
   activeRoute: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  activeMeta: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 3 },
-  progressTrack: { height: 8, borderRadius: 4, backgroundColor: theme.colors.bgInset, overflow: 'hidden', marginTop: 16, marginBottom: 10 },
+  activeMeta: { ...theme.typography.monoSm, color: theme.colors.textMuted, marginTop: 3 },
+  progressPanel: { marginTop: theme.spacing.lg, gap: theme.spacing.sm },
+  progressRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  progressTrack: { height: 6, borderRadius: 4, backgroundColor: theme.colors.bgSurface, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 },
-  progressLabel: { ...theme.typography.bodySm, color: theme.colors.textMuted },
-  progressValue: { ...theme.typography.monoMd, color: theme.colors.textPrimary },
-  cardReason: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 8 },
-  checkpointNow: { marginTop: 9, color: theme.colors.accentPrimary, fontSize: 12, fontWeight: '600' },
+  progressLabel: { ...theme.typography.bodySm, color: theme.colors.textSecondary },
+  progressValue: { ...theme.typography.display, fontVariant: ['tabular-nums'] },
+  cardReason: { ...theme.typography.bodySm, color: theme.colors.textSecondary, marginTop: 8 },
+  checkpointNow: { ...theme.typography.bodySm, marginTop: 10, color: theme.colors.accentPrimary, fontWeight: '600' },
   controlRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
   robotMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  routesCard: { paddingTop: 4, gap: 12 },
-  routeActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
-  routeRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 11, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
-  routeRowSelected: { backgroundColor: theme.colors.accentPrimaryMuted, borderRadius: theme.radius.md, paddingHorizontal: 10, borderBottomColor: theme.colors.accentPrimary + '55' },
-  routeRowBlocked: { opacity: 0.72 },
-  routeIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgSurface },
+  routesCard: { gap: 8 },
+  routeActions: { marginTop: 4, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderSubtle, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
+  routeRow: { flexDirection: 'row', alignItems: 'center', minHeight: 62, paddingVertical: 9, paddingHorizontal: 10, gap: 11, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderSubtle, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset },
+  routeRowSelected: { backgroundColor: theme.colors.accentPrimaryMuted, borderColor: theme.colors.accentPrimary + '70' },
+  routeIcon: { width: 38, height: 38, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgSurface },
   routeIconSelected: { backgroundColor: theme.colors.accentPrimaryMuted },
+  routeIconBlocked: { backgroundColor: theme.colors.statusConnectingGlow },
   routeMain: { flex: 1, minWidth: 0 },
-  routeId: { fontSize: 14, fontWeight: '600', color: theme.colors.textValue, marginBottom: 2 },
+  routeId: { ...theme.typography.headingSm, color: theme.colors.textValue, marginBottom: 2 },
   routeIdBlocked: { color: theme.colors.textSecondary },
   routeBlockReason: { color: theme.colors.statusConnecting, fontSize: 11, lineHeight: 16, marginTop: 3 },
-  dispatchBlockReason: { color: theme.colors.textMuted, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  dispatchBlockReason: { ...theme.typography.bodySm, color: theme.colors.textSecondary, textAlign: 'right' },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
-  eventsCard: { paddingVertical: 4 },
-  eventRow: { minHeight: 58, flexDirection: 'row', alignItems: 'stretch', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
-  eventRowLast: { borderBottomWidth: 0 },
-  eventCopy: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  eventLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.textValue, marginBottom: 2 },
-  eventSeq: { ...theme.typography.monoXs, color: theme.colors.textMuted, alignSelf: 'center' },
-  timeline: { width: 20, alignItems: 'center' },
-  timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.accentPrimary, marginTop: 8 },
-  timelineLine: { width: 1, flex: 1, backgroundColor: theme.colors.borderDefault, marginTop: 4 },
+  eventsCard: { paddingTop: 16, paddingBottom: 8 },
+  eventRow: { minHeight: 52, flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  eventCopy: { flex: 1, minWidth: 0, paddingBottom: 12 },
+  eventLabel: { ...theme.typography.headingSm, color: theme.colors.textValue, marginBottom: 2 },
+  eventSeq: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 4 },
+  timeline: { width: 14, alignItems: 'center', paddingTop: 6 },
+  timelineDot: { width: 8, height: 8, borderRadius: 4 },
+  timelineLine: { width: StyleSheet.hairlineWidth, flex: 1, backgroundColor: theme.colors.borderDefault, marginTop: 3 },
   resultsCard: { paddingVertical: 4 },
-  resultRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
+  resultRow: { minHeight: 64, flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.borderSubtle },
   resultIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   resultIconSuccess: { borderColor: theme.colors.statusConnected + '66', backgroundColor: theme.colors.statusConnectedGlow },
   resultIconWarning: { borderColor: theme.colors.statusConnecting + '66', backgroundColor: theme.colors.statusConnectingGlow },
   resultIconDanger: { borderColor: theme.colors.statusError + '66', backgroundColor: theme.colors.statusErrorGlow },
   resultMain: { flex: 1, minWidth: 0 },
-  resultTitle: { color: theme.colors.textValue, fontSize: 12, fontWeight: '700' },
-  resultDetail: { marginTop: 4, color: theme.colors.textSecondary, fontFamily: 'SpaceMono', fontSize: 9, lineHeight: 14 },
-  resultError: { color: theme.colors.statusError, fontSize: 11, lineHeight: 17 },
+  resultTitle: { ...theme.typography.headingSm, color: theme.colors.textValue },
+  resultDetail: { ...theme.typography.monoXs, marginTop: 5, color: theme.colors.textSecondary },
+  resultError: { ...theme.typography.bodySm, color: theme.colors.statusError },
 });

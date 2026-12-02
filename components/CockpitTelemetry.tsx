@@ -1,7 +1,7 @@
 import { useThemeStyles } from '../hooks/useAppTheme';
 import type { AppTheme } from '../constants/theme';
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { OMNI_BASE_FRAME, OMNI_MAP_FRAME, OMNI_ODOM_FRAME } from '../lib/frames';
 import { useRosStore } from '../stores/useRosStore';
 import { useMissionStore } from '../stores/useMissionStore';
@@ -35,14 +35,6 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
   const [bleBattery, setBleBattery] = useState<{ value: number; received: number } | null>(null);
   const [slamError, setSlamError] = useState('');
   useEffect(() => {
-    if (runtimeError) Alert.alert(zh ? '建图／路线任务异常' : 'Mapping / route error', runtimeError);
-  }, [runtimeError]);
-  useEffect(() => {
-    if (slamError && slamError !== runtimeError)
-      Alert.alert(zh ? '建图／定位异常' : 'SLAM error', slamError);
-  }, [slamError]);
-
-  useEffect(() => {
     setSlam(null); setGlobal(null); setLocal(null); setSlamError(''); setBleBattery(null);
     let active = true;
     if (!transport || connection !== 'connected') return;
@@ -70,7 +62,7 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
           setSlamError(zh ? '建图数据未更新，请检查雷达、IMU 和定位输出' : 'Mapping data is stale; check LiDAR, IMU and odometry');
         else if ([8, 9, 11].includes(message.state))
           setSlamError(message.reason_text || (zh ? '建图／定位异常' : 'SLAM error'));
-        else if ([1, 5].includes(message.state)) setSlamError('');
+        else setSlamError('');
         setSlam({ state: message.state, reason: message.reason_text || '', received: Date.now() });
       }),
     ];
@@ -97,28 +89,46 @@ export function CockpitTelemetry({ zh }: { zh: boolean }) {
     owned_by_other: '其他终端控制', acquiring: '接管中', releasing: '释放中',
     cooldown: '等待释放', error: '控制权异常', disconnected: '未连接', unsupported: '不支持控制权',
   } : {};
-  const error = runtimeError || slamError;
+  const faults = [...new Set([runtimeError, slamError].filter(Boolean))];
+  const error = faults[0];
+  const hint = runtime && [1, 3, 4].includes(runtime.phase) ? runtime.reason_text : '';
+  const positioningAlert = !slamFresh || [8, 9, 11].includes(slam?.state ?? 0);
   const batteryText = connected && ble && bleBattery && now - bleBattery.received < 15000 ? `${Math.round(bleBattery.value)}%`
     : connected && !robotStale && Number.isFinite(battery) && battery! >= 0 && battery! <= 100
     ? `${Math.round(battery!)}%` : '—';
   return (
-    <View style={styles.panel} pointerEvents="none">
-      <Text style={[styles.text, (!slamFresh || [8, 9, 11].includes(slam?.state ?? 0)) && styles.error]}>
-        {stateText} · {zh ? '电量' : 'Battery'} {batteryText} · {authorityText[authority] || authority}
-      </Text>
-      <Text style={styles.text}>
+    <View style={styles.panel} pointerEvents="box-none">
+      <View style={styles.summary} pointerEvents="none">
+        <View style={[styles.dot, { backgroundColor: positioningAlert ? theme.colors.statusConnecting : theme.colors.accentPrimary }]} />
+        <Text style={[styles.text, positioningAlert && styles.error]} numberOfLines={1}>{stateText}</Text>
+        <View style={styles.divider} />
+        <Text style={styles.text} numberOfLines={1}>{zh ? '电量' : 'Battery'} {batteryText}</Text>
+        <View style={styles.divider} />
+        <Text style={styles.text} numberOfLines={1}>{authorityText[authority] || authority}</Text>
+      </View>
+      <Text style={styles.position} numberOfLines={1}>
         {position ? `X ${position.x.toFixed(2)}  Y ${position.y.toFixed(2)}  Z ${position.z.toFixed(2)} m (${position.frame})`
           : (zh ? 'X —  Y —  Z —（位姿未更新）' : 'X —  Y —  Z — (pose stale)')}
       </Text>
-      {runtime && [1, 3, 4].includes(runtime.phase) && runtime.reason_text
-        ? <Text style={styles.text}>{runtime.reason_text}</Text> : null}
-      {error ? <Text style={styles.error} numberOfLines={2}>{error}</Text> : null}
+      {error ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={zh ? '查看异常详情' : 'View fault details'}
+          onPress={() => Alert.alert(zh ? '机器人状态详情' : 'Robot status details', faults.join('\n\n'))}
+          style={styles.fault}>
+          <Text style={[styles.text, styles.error]} numberOfLines={1}>{error}</Text>
+          <Text style={[styles.text, styles.error]}>{zh ? '详情 ›' : 'Details ›'}</Text>
+        </Pressable>
+      ) : hint ? <Text style={styles.position} numberOfLines={1}>{hint}</Text> : null}
     </View>
   );
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  panel: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: theme.colors.bgElevated + 'EB', gap: 3 },
-  text: { color: theme.colors.textPrimary, fontSize: 11, textAlign: 'left' },
-  error: { color: theme.colors.statusError, fontSize: 11, textAlign: 'left' },
+  panel: { minWidth: 0, flexShrink: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 11, backgroundColor: theme.colors.bgElevated + 'F5', borderWidth: 1, borderColor: theme.colors.borderDefault, gap: 4 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  divider: { width: 1, height: 10, backgroundColor: theme.colors.borderDefault },
+  text: { flexShrink: 1, color: theme.colors.textPrimary, fontSize: 11, fontWeight: '600' },
+  position: { color: theme.colors.textSecondary, fontSize: 10, fontVariant: ['tabular-nums'] },
+  fault: { maxWidth: 410, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 9, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 4, backgroundColor: theme.colors.statusErrorGlow },
+  error: { color: theme.colors.statusError },
 });

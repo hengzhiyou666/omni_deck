@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Switch, Text, TextInput, View } from 'react-native';
-import { useAppTheme } from '../hooks/useAppTheme';
+import { Alert, Linking, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import type { AppTheme } from '../constants/theme';
+import { useThemeStyles } from '../hooks/useAppTheme';
 import { BleTransport } from '../lib/ble-transport';
 import { parseConnectionInput, formatConnectionUrl } from '../lib/connection-url';
 import { robotBle, requestWifiPermission } from '../modules/expo-robot-ble/src';
@@ -14,7 +15,7 @@ import { TrafficPanel } from './TrafficPanel';
 import { BluetoothConnect } from './BluetoothConnect';
 
 export function NetworkSettings({ onConnected }: { onConnected?: () => void }) {
-  const theme = useAppTheme();
+  const { theme, styles } = useThemeStyles(createStyles);
   const zh = useSettingsStore(s => s.language) === 'zh';
   const transport = useRosStore(s => s.transport);
   const connected = useRosStore(s => s.connection.status) === 'connected';
@@ -171,97 +172,139 @@ export function NetworkSettings({ onConnected }: { onConnected?: () => void }) {
     } catch (error) { setNotice((error as Error).message); }
     finally { setPending(false); setStage(''); }
   };
-  const bluetoothSetup = <View style={{ gap: 8 }}>
+  const bluetoothSetup = <View style={styles.form}>
     {savedBluetooth.map(device => <ProductButton compact key={device.url}
       label={`${zh ? '重新连接蓝牙' : 'Reconnect Bluetooth'} · ${device.name || device.url.slice(6)}`}
       icon="bluetooth" variant="secondary" disabled={pending} onPress={() => void reconnectBluetooth(device.url)} />)}
     <BluetoothConnect navigateOnConnect={false} />
   </View>;
-  const inputStyle = { borderWidth: 1, borderColor: theme.colors.borderDefault, borderRadius: 10,
-    padding: 10, fontSize: 13, color: theme.colors.textPrimary, backgroundColor: theme.colors.bgInset };
-  return <>
+  return <View style={styles.settings}>
     <SectionHeader title={zh ? '网络与传输' : 'Network & streaming'} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      <ProductButton compact label={zh ? '狗子热点' : 'Robot hotspot'} variant={mode === 'hotspot' ? 'primary' : 'secondary'} disabled={pending} onPress={() => { setMode('hotspot'); setNotice(''); }} />
-      <ProductButton compact label={zh ? '连接外部 Wi-Fi' : 'External Wi-Fi'} variant={mode === 'wifi' ? 'primary' : 'secondary'} disabled={pending} onPress={() => { setMode('wifi'); setNotice(''); }} />
-      <ProductButton compact label={zh ? '公网连接' : 'Remote access'} variant={mode === 'remote' ? 'primary' : 'secondary'} disabled={pending} onPress={() => { setMode('remote'); setReady(false); setNotice(''); }} />
+    <View style={styles.modePicker}>
+      <ProductButton compact label={zh ? '狗子热点' : 'Robot hotspot'} icon="radio-outline" variant={mode === 'hotspot' ? 'primary' : 'ghost'} disabled={pending} onPress={() => { setMode('hotspot'); setNotice(''); }} />
+      <ProductButton compact label={zh ? '连接外部 Wi-Fi' : 'External Wi-Fi'} icon="wifi-outline" variant={mode === 'wifi' ? 'primary' : 'ghost'} disabled={pending} onPress={() => { setMode('wifi'); setNotice(''); }} />
+      <ProductButton compact label={zh ? '公网连接' : 'Remote access'} icon="globe-outline" variant={mode === 'remote' ? 'primary' : 'ghost'} disabled={pending} onPress={() => { setMode('remote'); setReady(false); setNotice(''); }} />
     </View>
-    {mode === 'hotspot' ? <ProductCard>
-      <Text style={{ color: theme.colors.textPrimary, fontWeight: '600', fontSize: 15 }}>{zh ? '手机直连狗子' : 'Connect directly to robot'}</Text>
-      <Text style={{ color: theme.colors.textSecondary, fontSize: 13, marginVertical: 10 }}>{zh ? '连接蓝牙后点击下方按钮，确认系统 Wi-Fi 弹窗即可。密码和地址自动填写。' : 'Connect Bluetooth, tap below, then confirm the system Wi-Fi prompt. Password and address are filled automatically.'}</Text>
+    {mode === 'hotspot' ? <ProductCard style={styles.panel}>
+      <View style={styles.panelIntro}>
+        <Text accessibilityRole="header" style={styles.panelTitle}>{zh ? '手机直连狗子' : 'Connect directly to robot'}</Text>
+        <Text style={styles.description}>{zh ? '连接蓝牙后点击下方按钮，确认系统 Wi-Fi 弹窗即可。密码和地址自动填写。' : 'Connect Bluetooth, tap below, then confirm the system Wi-Fi prompt. Password and address are filled automatically.'}</Text>
+      </View>
       {!ble && !hotspot && bluetoothSetup}
       <ProductButton label={pending ? (stage || (zh ? '正在配置…' : 'Configuring…')) : ready ? (zh ? '重新连接热点' : 'Reconnect hotspot') : (zh ? '一键连接热点' : 'Connect hotspot')}
         icon="wifi-outline" disabled={pending || (!ble && !hotspot)} onPress={() => void quickConnect()} />
-      {hotspot && <Text selectable style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: 10 }}>{zh ? '电脑连接同一热点：' : 'PC: join the same hotspot: '}{hotspot.ssid}{'\n'}{zh ? '热点密码：' : 'Password: '}{hotspot.password}{'\n'}{zh ? 'Foxglove 地址：' : 'Foxglove: '}{hotspot.endpoint}</Text>}
-    </ProductCard> : mode === 'wifi' ? <ProductCard>
-      <Text style={{ color: theme.colors.textPrimary, fontWeight: '600', fontSize: 15 }}>{zh ? '关闭热点，连接外部 Wi-Fi' : 'Close hotspot and join Wi-Fi'}</Text>
-      <Text style={{ color: theme.colors.textSecondary, fontSize: 13, marginVertical: 10 }}>{zh ? '先通过蓝牙连接狗子，再选择网络并输入密码。狗子和手机将切换到同一个 Wi-Fi，连接地址自动填写。仅在狗子静止、任务结束后操作。' : 'Connect Bluetooth, select a network and enter its password. Robot and phone join the same Wi-Fi; the address is filled automatically. Switch only while idle.'}</Text>
+      {hotspot && <View style={styles.detailBox}><Text selectable style={styles.detailText}>{zh ? '电脑连接同一热点：' : 'PC: join the same hotspot: '}{hotspot.ssid}{'\n'}{zh ? '热点密码：' : 'Password: '}{hotspot.password}{'\n'}{zh ? 'Foxglove 地址：' : 'Foxglove: '}{hotspot.endpoint}</Text></View>}
+    </ProductCard> : mode === 'wifi' ? <ProductCard style={styles.panel}>
+      <View style={styles.panelIntro}>
+        <Text accessibilityRole="header" style={styles.panelTitle}>{zh ? '关闭热点，连接外部 Wi-Fi' : 'Close hotspot and join Wi-Fi'}</Text>
+        <Text style={styles.description}>{zh ? '先通过蓝牙连接狗子，再选择网络并输入密码。狗子和手机将切换到同一个 Wi-Fi，连接地址自动填写。仅在狗子静止、任务结束后操作。' : 'Connect Bluetooth, select a network and enter its password. Robot and phone join the same Wi-Fi; the address is filled automatically. Switch only while idle.'}</Text>
+      </View>
       {!ble && bluetoothSetup}
-      <View style={{ gap: 8 }}>
+      <View style={styles.form}>
         {savedWifi.length > 0 && <>
-          <Text style={{ color: theme.colors.textSecondary }}>{zh ? '此手机已记住的 Wi-Fi' : 'Wi-Fi saved on this phone'}</Text>
-          {savedWifi.map(network => <View key={network.ssid} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={styles.fieldLabel}>{zh ? '此手机已记住的 Wi-Fi' : 'Wi-Fi saved on this phone'}</Text>
+          {savedWifi.map(network => <View key={network.ssid} style={styles.networkRow}>
             <ProductButton compact label={network.ssid} variant={ssid === network.ssid ? 'secondary' : 'ghost'} disabled={pending} onPress={() => selectWifi(network.ssid)} />
             <ProductButton compact label={zh ? '忘记' : 'Forget'} variant="ghost" disabled={pending} onPress={() => void forgetWifi(network.ssid)} />
           </View>)}
         </>}
         <ProductButton compact label={zh ? '扫描附近 Wi-Fi' : 'Scan nearby Wi-Fi'} variant="secondary" disabled={!ble || pending} onPress={() => void request('scan')} />
         {networks.filter(name => !savedWifi.some(n => n.ssid === name)).map(name => <ProductButton compact key={name} label={name} variant={ssid === name ? 'secondary' : 'ghost'} disabled={pending} onPress={() => selectWifi(name)} />)}
-        <TextInput accessibilityLabel="Wi-Fi SSID" placeholder={zh ? 'Wi-Fi 名称' : 'Wi-Fi name'} placeholderTextColor={theme.colors.textMuted} style={inputStyle} value={ssid} onChangeText={selectWifi} editable={!pending} autoCapitalize="none" autoCorrect={false} />
-        <TextInput accessibilityLabel={zh ? 'Wi-Fi 密码' : 'Wi-Fi password'} placeholder={zh ? 'Wi-Fi 密码' : 'Wi-Fi password'} placeholderTextColor={theme.colors.textMuted} style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry editable={!pending} autoCapitalize="none" />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.colors.textSecondary }}>{zh ? '记住此 Wi-Fi' : 'Remember this Wi-Fi'}</Text>
-          <Switch accessibilityLabel={zh ? '记住此 Wi-Fi' : 'Remember this Wi-Fi'} value={remember} onValueChange={setRemember} disabled={pending} trackColor={{ true: theme.colors.accentPrimary }} />
+        <TextInput accessibilityLabel="Wi-Fi SSID" placeholder={zh ? 'Wi-Fi 名称' : 'Wi-Fi name'} placeholderTextColor={theme.colors.textMuted} style={styles.input} value={ssid} onChangeText={selectWifi} editable={!pending} autoCapitalize="none" autoCorrect={false} />
+        <TextInput accessibilityLabel={zh ? 'Wi-Fi 密码' : 'Wi-Fi password'} placeholder={zh ? 'Wi-Fi 密码' : 'Wi-Fi password'} placeholderTextColor={theme.colors.textMuted} style={styles.input} value={password} onChangeText={setPassword} secureTextEntry editable={!pending} autoCapitalize="none" />
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{zh ? '记住此 Wi-Fi' : 'Remember this Wi-Fi'}</Text>
+          <Switch accessibilityLabel={zh ? '记住此 Wi-Fi' : 'Remember this Wi-Fi'} value={remember} onValueChange={setRemember} disabled={pending} trackColor={{ false: theme.colors.borderDefault, true: theme.colors.accentPrimary }} />
         </View>
         {!!wifiError && <Text style={{ color: theme.colors.statusError }}>{zh ? '未能读取或更新已记住的 Wi-Fi，请重试。' : 'Could not read or update saved Wi-Fi. Please retry.'}</Text>}
         {!!wifiError && !wifiLoaded && <ProductButton compact label={zh ? '重新读取 Wi-Fi 记录' : 'Reload saved Wi-Fi'} variant="secondary" disabled={pending} onPress={() => void useWifiStore.getState().load()} />}
         <ProductButton label={pending ? (stage || (zh ? '正在切换…' : 'Switching…')) : (zh ? '关闭热点并连接此 Wi-Fi' : 'Close hotspot and connect')} icon="wifi-outline" disabled={!ble || pending || !ssid || password.length < 8} onPress={apply} />
       </View>
-    </ProductCard> : <ProductCard>
-      <Text style={{ color: theme.colors.textPrimary, fontWeight: '600', fontSize: 15 }}>{zh ? '通过互联网连接狗子' : 'Connect to robot over the internet'}</Text>
-      <Text style={{ color: theme.colors.textSecondary, fontSize: 13, marginVertical: 10 }}>{zh ? '无需连接狗子热点或蓝牙。狗子需已接入公网网关，手机可使用移动网络或 Wi-Fi；首次填写部署时提供的连接信息。' : 'No robot hotspot or Bluetooth required. The robot must already be connected to a public gateway. Use mobile data or Wi-Fi and enter the supplied connection details once.'}</Text>
-      <View style={{ gap: 8 }}>
-        <TextInput accessibilityLabel="Remote endpoint" placeholder="wss://robot.example.com" placeholderTextColor={theme.colors.textMuted} style={inputStyle} value={remoteEndpoint} onChangeText={setRemoteEndpoint} editable={!pending} autoCapitalize="none" autoCorrect={false} />
-        <TextInput accessibilityLabel="Remote username" placeholder={zh ? '网关用户名' : 'Gateway username'} placeholderTextColor={theme.colors.textMuted} style={inputStyle} value={remoteUser} onChangeText={setRemoteUser} editable={!pending} autoCapitalize="none" autoCorrect={false} />
-        <TextInput accessibilityLabel="Remote access token" placeholder={zh ? '访问令牌' : 'Access token'} placeholderTextColor={theme.colors.textMuted} style={inputStyle} value={remoteToken} onChangeText={setRemoteToken} editable={!pending} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+    </ProductCard> : <ProductCard style={styles.panel}>
+      <View style={styles.panelIntro}>
+        <Text accessibilityRole="header" style={styles.panelTitle}>{zh ? '通过互联网连接狗子' : 'Connect to robot over the internet'}</Text>
+        <Text style={styles.description}>{zh ? '无需连接狗子热点或蓝牙。狗子需已接入公网网关，手机可使用移动网络或 Wi-Fi；首次填写部署时提供的连接信息。' : 'No robot hotspot or Bluetooth required. The robot must already be connected to a public gateway. Use mobile data or Wi-Fi and enter the supplied connection details once.'}</Text>
+      </View>
+      <View style={styles.form}>
+        <TextInput accessibilityLabel="Remote endpoint" placeholder="wss://robot.example.com" placeholderTextColor={theme.colors.textMuted} style={styles.input} value={remoteEndpoint} onChangeText={setRemoteEndpoint} editable={!pending} autoCapitalize="none" autoCorrect={false} />
+        <TextInput accessibilityLabel="Remote username" placeholder={zh ? '网关用户名' : 'Gateway username'} placeholderTextColor={theme.colors.textMuted} style={styles.input} value={remoteUser} onChangeText={setRemoteUser} editable={!pending} autoCapitalize="none" autoCorrect={false} />
+        <TextInput accessibilityLabel="Remote access token" placeholder={zh ? '访问令牌' : 'Access token'} placeholderTextColor={theme.colors.textMuted} style={styles.input} value={remoteToken} onChangeText={setRemoteToken} editable={!pending} secureTextEntry autoCapitalize="none" autoCorrect={false} />
         <ProductButton label={pending ? (stage || (zh ? '正在连接…' : 'Connecting…')) : (zh ? '连接公网服务' : 'Connect remote gateway')} icon="globe-outline" disabled={pending} onPress={() => void connectRemote()} />
       </View>
     </ProductCard>}
-    {!!notice && <Text selectable style={{ color: ready ? theme.colors.statusConnected : theme.colors.textSecondary, fontSize: 13 }}>{notice}</Text>}
+    {!!notice && <View style={[styles.detailBox, ready && styles.detailReady]}><Text selectable style={[styles.detailText, ready && styles.textReady]}>{notice}</Text></View>}
     {ready && connected && onConnected && <ProductButton label={zh ? '进入控制' : 'Open controls'} icon="game-controller-outline" onPress={onConnected} />}
     <ProductButton compact label={advanced ? (zh ? '收起手动连接' : 'Hide manual connection') : (zh ? '手动连接 / VPN' : 'Manual connection / VPN')} variant="ghost" disabled={pending} onPress={() => setAdvanced(!advanced)} />
-    {advanced && <ProductCard>
-      <View style={{ gap: 10 }}>
-        {snapshot && <Text style={{ color: theme.colors.textSecondary }}>{snapshot.connection} · {snapshot.addresses?.wlan0?.join(', ') || '—'}</Text>}
+    {advanced && <ProductCard style={styles.panel}>
+      <View style={styles.form}>
+        {snapshot && <Text style={styles.detailText}>{snapshot.connection} · {snapshot.addresses?.wlan0?.join(', ') || '—'}</Text>}
         <ProductButton compact label={zh ? '打开手机 Wi-Fi 设置' : 'Open phone Wi-Fi settings'} variant="secondary" onPress={() => void (Platform.OS === 'android' ? Linking.sendIntent('android.settings.WIFI_SETTINGS') : Linking.openSettings()).catch(e => setNotice(String(e)))} />
-        <Text style={{ color: theme.colors.textSecondary }}>{zh ? 'Wi-Fi / 远程 VPN 地址' : 'Wi-Fi / remote VPN address'}</Text>
-        <TextInput accessibilityLabel="Robot network endpoint" style={inputStyle} value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} />
+        <Text style={styles.fieldLabel}>{zh ? 'Wi-Fi / 远程 VPN 地址' : 'Wi-Fi / remote VPN address'}</Text>
+        <TextInput accessibilityLabel="Robot network endpoint" style={styles.input} value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} />
         <ProductButton label={zh ? '连接数据通道' : 'Connect data channel'} icon="link-outline" disabled={pending} onPress={async () => {
           setPending(true); setReady(false); setNotice('');
           try { await connectData(endpoint); }
           catch (error) { setNotice((error as Error).message); }
           finally { setPending(false); setStage(''); }
         }} />
-        <Text style={{ color: theme.colors.textMuted }}>{zh ? '此处用于局域网或已配置的 VPN 地址；通过公网网关连接请使用上方“公网连接”。SIM 套餐余量以运营商为准。' : 'Use a LAN or configured VPN address here. For a public gateway, select Remote access above. Carrier quota is provided by your operator.'}</Text>
+        <Text style={styles.description}>{zh ? '此处用于局域网或已配置的 VPN 地址；通过公网网关连接请使用上方“公网连接”。SIM 套餐余量以运营商为准。' : 'Use a LAN or configured VPN address here. For a public gateway, select Remote access above. Carrier quota is provided by your operator.'}</Text>
       </View>
     </ProductCard>}
     <TransmissionSettings />
-    <TrafficPanel />
-  </>;
+    <ProductCard><TrafficPanel /></ProductCard>
+  </View>;
 }
 
 export function TransmissionSettings() {
-  const theme = useAppTheme();
+  const { theme, styles } = useThemeStyles(createStyles);
   const zh = useSettingsStore(s => s.language) === 'zh';
   const video = useSettingsStore(s => s.videoEnabled);
   const cloud = useSettingsStore(s => s.cloudEnabled);
-  return <ProductCard>
+  return <ProductCard style={styles.transmission}>
     {([
       [zh ? '接收视频' : 'Receive video', video, useSettingsStore.getState().setVideoEnabled],
       [zh ? '接收点云' : 'Receive point cloud', cloud, useSettingsStore.getState().setCloudEnabled],
-    ] as const).map(([label, value, change]) => <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48 }}>
-      <Text style={{ color: theme.colors.textPrimary }}>{label}</Text><Switch accessibilityLabel={label} value={value} onValueChange={change} trackColor={{ true: theme.colors.accentPrimary }} />
+    ] as const).map(([label, value, change]) => <View key={label} style={styles.transmissionRow}>
+      <Text style={styles.switchLabel}>{label}</Text>
+      <Switch accessibilityLabel={label} value={value} onValueChange={change} trackColor={{ false: theme.colors.borderDefault, true: theme.colors.accentPrimary }} />
     </View>)}
-    <Text style={{ color: theme.colors.textMuted }}>{zh ? '只影响当前客户端；不影响狗子建图、避障和录包。' : 'This client only. Robot mapping, obstacle avoidance and bag recording continue.'}</Text>
+    <Text style={styles.transmissionHint}>{zh
+      ? '每次启动 App 时，视频和点云默认关闭，可按需开启。狗端建图、避障和录包照常运行。'
+      : 'Video and point cloud start off each session. Enable them as needed. Robot mapping, obstacle avoidance and bag recording continue.'}</Text>
   </ProductCard>;
 }
+
+const createStyles = (theme: AppTheme) => StyleSheet.create({
+  settings: { gap: 12 },
+  modePicker: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: 5, padding: 5, borderRadius: theme.radius.md,
+    borderWidth: 1, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgInset,
+  },
+  panel: { gap: 12 },
+  panelIntro: { gap: 5 },
+  panelTitle: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
+  description: { ...theme.typography.bodySm, color: theme.colors.textSecondary },
+  form: { gap: 9 },
+  fieldLabel: { ...theme.typography.labelSm, fontWeight: '600', color: theme.colors.textSecondary },
+  input: {
+    ...theme.typography.bodySm, color: theme.colors.textPrimary, backgroundColor: theme.colors.bgInset,
+    minHeight: 46, paddingHorizontal: 12, paddingVertical: 9, borderRadius: theme.radius.md,
+    borderWidth: 1, borderColor: theme.colors.borderSubtle,
+  },
+  networkRow: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 4,
+    borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset, paddingHorizontal: 3,
+  },
+  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 44 },
+  switchLabel: { ...theme.typography.bodySm, fontWeight: '600', flex: 1, color: theme.colors.textPrimary },
+  detailBox: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset },
+  detailText: { ...theme.typography.bodySm, color: theme.colors.textSecondary },
+  detailReady: { backgroundColor: theme.colors.statusConnectedGlow },
+  textReady: { color: theme.colors.statusConnected },
+  transmission: { paddingVertical: 8, gap: 0 },
+  transmissionRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 45,
+    borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle,
+  },
+  transmissionHint: { ...theme.typography.bodySm, color: theme.colors.textSecondary, paddingTop: 10, paddingBottom: 4 },
+});

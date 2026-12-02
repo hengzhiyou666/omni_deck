@@ -242,7 +242,9 @@ export function ControlCockpit({
   const setEditMode = useLayoutStore((state) => state.setEditMode);
   const updateWidgetConfigInLayout = useLayoutStore((state) => state.updateWidgetConfigInLayout);
   const [showCockpitSettings, setShowCockpitSettings] = useState(false);
+  const [showAuxiliary, setShowAuxiliary] = useState(false);
   const videoEnabled = useSettingsStore(s => s.videoEnabled);
+  const cloudEnabled = useSettingsStore(s => s.cloudEnabled);
   const [scene, setScene] = useState<Scene>('video');
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [pendingMapGoal, setPendingMapGoal] = useState<PendingMapGoal | null>(null);
@@ -754,6 +756,19 @@ export function ControlCockpit({
     }
     : null;
   const goalMarker = pendingMapGoal ?? navigationGoalMarker;
+  const topInset = Math.max(8, insets.top);
+  const leftInset = Math.max(12, insets.left + 8);
+  const rightInset = Math.max(12, insets.right + 8);
+  const bottomInset = Math.max(12, insets.bottom + 8);
+  const mediaEnabled = scene === 'video' ? videoEnabled : cloudEnabled;
+  const mediaName = scene === 'video' ? (zh ? '视频' : 'video') : (zh ? '点云' : 'point cloud');
+  const mediaLabel = zh ? `${mediaEnabled ? '关闭' : '开启'}${mediaName}`
+    : `${mediaEnabled ? 'Turn off' : 'Enable'} ${mediaName}`;
+  const toggleMedia = () => {
+    const settings = useSettingsStore.getState();
+    if (scene === 'video') settings.setVideoEnabled(!videoEnabled);
+    else settings.setCloudEnabled(!cloudEnabled);
+  };
 
   return (
     <View
@@ -776,7 +791,7 @@ export function ControlCockpit({
           scene === 'video' ? (
             <CameraFeed config={cameraConfig} width={width} height={height} hideFps />
           ) : (
-            usePointCloudScene ? (
+            usePointCloudScene ? (cloudEnabled ? (
               <PointCloud3DWidget
                 config={pointCloudConfig}
                 width={width}
@@ -788,6 +803,11 @@ export function ControlCockpit({
                 onGoalSelected={onMapGoalSelected}
               />
             ) : (
+              <View style={styles.offlineBackground}>
+                <Ionicons name="cube-outline" size={34} color={theme.colors.textMuted} />
+                <Text style={styles.offlineTitle}>{zh ? '点云传输已关闭' : 'Point cloud transmission is off'}</Text>
+              </View>
+            )) : (
               <MapWidget
                 config={mapConfig}
                 width={width}
@@ -814,7 +834,7 @@ export function ControlCockpit({
         <Joystick config={joystickConfig} width={width} height={height} />
       ) : null}
 
-      <View pointerEvents="box-none" style={[styles.topBar, { paddingTop: Math.max(8, insets.top), paddingLeft: Math.max(10, insets.left + 8), paddingRight: Math.max(10, insets.right + 8) }]}>
+      <View pointerEvents="box-none" style={[styles.topBar, { paddingTop: topInset, paddingLeft: leftInset, paddingRight: rightInset }]}>
         <View style={styles.topGroup}>
           <CockpitButton icon="arrow-back" label={zh ? '退出' : 'Exit'} onPress={onExit} />
           <TouchableOpacity style={styles.connectionPill} onPress={() => Alert.alert(zh ? '连接信息' : 'Connection', url || '—')}>
@@ -826,17 +846,32 @@ export function ControlCockpit({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.sceneSwitch}>
-          <TouchableOpacity style={[styles.sceneSwitchItem, scene === 'video' && styles.sceneSwitchItemActive]} onPress={() => setScene('video')}>
+        <View style={styles.sceneTools}>
+          <View style={styles.sceneSwitch}>
+          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: scene === 'video' }} style={[styles.sceneSwitchItem, scene === 'video' && styles.sceneSwitchItemActive]} onPress={() => setScene('video')}>
             <Ionicons name="videocam-outline" size={17} color={scene === 'video' ? theme.colors.textPrimary : theme.colors.textSecondary} />
             <Text style={[styles.sceneSwitchText, scene === 'video' && styles.sceneSwitchTextActive]}>{zh ? '视频' : 'Video'}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.sceneSwitchItem, scene === 'map' && styles.sceneSwitchItemActive]} onPress={() => setScene('map')}>
+          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: scene === 'map' }} style={[styles.sceneSwitchItem, scene === 'map' && styles.sceneSwitchItemActive]} onPress={() => setScene('map')}>
             <Ionicons name="map-outline" size={17} color={scene === 'map' ? theme.colors.textPrimary : theme.colors.textSecondary} />
             <Text style={[styles.sceneSwitchText, scene === 'map' && styles.sceneSwitchTextActive]}>
               {usePointCloudScene ? (zh ? '点云' : 'Point cloud') : (zh ? '地图' : 'Map')}
             </Text>
           </TouchableOpacity>
+          </View>
+          {connected && (scene === 'video' || usePointCloudScene) ? (
+            <TouchableOpacity
+              accessibilityRole="switch"
+              accessibilityState={{ checked: mediaEnabled }}
+              accessibilityLabel={mediaLabel}
+              onPress={toggleMedia}
+              style={[styles.streamToggle, mediaEnabled && styles.streamToggleActive]}
+            >
+              <Ionicons name={mediaEnabled ? 'radio-outline' : 'power-outline'} size={15}
+                color={mediaEnabled ? theme.colors.accentPrimary : theme.colors.textSecondary} />
+              {width >= 700 ? <Text style={styles.streamToggleText}>{mediaLabel}</Text> : null}
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View style={styles.topGroup}>
@@ -845,53 +880,65 @@ export function ControlCockpit({
         </View>
       </View>
 
-      <View pointerEvents="box-none" style={[styles.telemetryDock, { left: Math.max(12, insets.left + 10) }]}>
+      <View pointerEvents="box-none" style={[styles.telemetryDock, { top: topInset + 54, left: leftInset, right: rightInset }]}>
         <CockpitTelemetry zh={zh} />
-        <View style={{ paddingHorizontal: 10, backgroundColor: theme.colors.bgElevated + 'EB', borderRadius: 8 }}><TrafficPanel compact /></View>
+        {width >= 620 ? <View pointerEvents="none" style={styles.traffic}><TrafficPanel compact /></View> : null}
       </View>
-      <View pointerEvents="box-none" style={[styles.controlDock, { bottom: Math.max(12, insets.bottom + 8) }, pendingMapGoal && scene === 'map' && !navigationActive ? { display: 'none' } : null]}>
-        <View style={styles.dockRow}>
-          <MappingControl cockpit />
-          <RouteRecordingControl cockpit />
-        </View>
-        <View style={styles.dockRow}>
-          <ControlAuthorityButton cockpit />
-          <PostureControl cockpit />
-        </View>
-        <View style={styles.dockRow}>
-          <HarnessTestControl zh={zh} canStart={connected && !isDemo && authorityStatus === 'available' &&
-            !runtimeStale && runtime?.mode === AUTONOMY_MODE.IDLE && runtime.desired_mode === AUTONOMY_MODE.IDLE &&
-            runtime.phase === AUTONOMY_PHASE.IDLE && !runtime.mission_active &&
-            !missionStatusStale && Boolean(mission) && !missionActive &&
-            !robotStateStale && Boolean(robotStrip) && robotStrip?.estop_latched === false &&
-            !ACTIVE_MISSION_STATES.includes(robotStrip?.mission_state ?? MISSION_STATE.PENDING) &&
-            !navigationStale && Boolean(navigation) && !navigationKnownActive && !dispatching && !controlling} />
-        </View>
-        <View style={styles.dockRow}>
-          <CockpitButton icon="navigate-circle-outline" label={missionActive ? missionStateLabel(missionState, zh) : (zh ? '巡检任务' : 'Inspection')}
-            active={missionActive} onPress={openInspectionPanel} />
-          <CockpitButton icon={missionState === MISSION_STATE.PAUSED ? 'play' : 'pause'}
-            disabled={!missionActive || controlling}
-            label={missionState === MISSION_STATE.PAUSED ? (zh ? '继续巡检' : 'Resume') : (zh ? '暂停巡检' : 'Pause')}
-            onPress={() => transport && !controlling && void runMissionControl((mid) =>
-              missionState === MISSION_STATE.PAUSED ? resumeMission(transport, mid) : pauseMission(transport, mid))} />
-          <CockpitButton icon="stop-circle-outline" label={zh ? '停止巡检' : 'Stop patrol'} danger
-            disabled={!missionActive || controlling} onPress={confirmCancelMission} />
-        </View>
-        <InspectionProgress zh={zh} />
-        {!missionActive && (navigationError || navigationKnownActive || (navigation && navigation.state !== NAVIGATION_STATE.IDLE)) ?
-          <Text style={styles.navigationFeedback}>
-            {navigationError || (navigationStale
-              ? (zh ? '导航状态同步中，可取消当前目标' : 'Navigation status is stale; you can cancel the goal')
-              : `${navigationStateLabel(navigation?.state ?? NAVIGATION_STATE.IDLE, zh)} · ${Math.max(0, navigation?.remaining_distance_m ?? 0).toFixed(1)} m`)}
-          </Text> : null}
-        {navigationReady || navigationCancelable ? <CockpitButton
-          icon={navigationCancelable ? 'close-circle-outline' : 'locate-outline'}
-          label={navigationCancelable ? (zh ? '取消导航' : 'Cancel navigation') : (zh ? '长按地图选点' : 'Long-press map')}
-          danger={navigationCancelable} onPress={navigationCancelable ? confirmCancelNavigation : () => setScene('map')} /> : null}
-        <View style={styles.dockRow}>
-          <TravelSpeedControl />
-          <RecordingControl zh={zh} />
+      <View pointerEvents="box-none" style={[styles.controlDock,
+        { bottom: bottomInset, maxHeight: Math.max(112, height - topInset - bottomInset - 111) },
+        pendingMapGoal && scene === 'map' && !navigationActive ? styles.hiddenDock : null]}>
+        <ScrollView style={styles.dockScroll} contentContainerStyle={styles.dockContent} keyboardShouldPersistTaps="handled">
+          <View style={styles.dockRow}>
+            <MappingControl cockpit />
+            <RouteRecordingControl cockpit />
+          </View>
+          <View style={styles.dockRow}>
+            <ControlAuthorityButton cockpit />
+            <PostureControl cockpit />
+          </View>
+          <InspectionProgress zh={zh} />
+          {!missionActive && (navigationError || navigationKnownActive || (navigation && navigation.state !== NAVIGATION_STATE.IDLE)) ?
+            <Text style={styles.navigationFeedback}>
+              {navigationError || (navigationStale
+                ? (zh ? '导航状态同步中，可取消当前目标' : 'Navigation status is stale; you can cancel the goal')
+                : `${navigationStateLabel(navigation?.state ?? NAVIGATION_STATE.IDLE, zh)} · ${Math.max(0, navigation?.remaining_distance_m ?? 0).toFixed(1)} m`)}
+            </Text> : null}
+          {navigationReady || navigationCancelable ? <CockpitButton
+            icon={navigationCancelable ? 'close-circle-outline' : 'locate-outline'}
+            label={navigationCancelable ? (zh ? '取消导航' : 'Cancel navigation') : (zh ? '长按地图选点' : 'Long-press map')}
+            danger={navigationCancelable} onPress={navigationCancelable ? confirmCancelNavigation : () => setScene('map')} /> : null}
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showAuxiliary }}
+            onPress={() => setShowAuxiliary(open => !open)} style={styles.dockToolsToggle}>
+            <Ionicons name="mic-outline" size={15} color={theme.colors.textSecondary} />
+            <Text style={styles.dockToolsLabel}>{zh ? '语音与测试' : 'Voice and tests'}</Text>
+            <Ionicons name={showAuxiliary ? 'chevron-up' : 'chevron-down'} size={14} color={theme.colors.textSecondary} />
+          </TouchableOpacity>
+          <View style={[styles.dockRow, !showAuxiliary && styles.hiddenDock]}>
+            <HarnessTestControl zh={zh} canStart={connected && !isDemo && authorityStatus === 'available' &&
+              !runtimeStale && runtime?.mode === AUTONOMY_MODE.IDLE && runtime.desired_mode === AUTONOMY_MODE.IDLE &&
+              runtime.phase === AUTONOMY_PHASE.IDLE && !runtime.mission_active &&
+              !missionStatusStale && Boolean(mission) && !missionActive &&
+              !robotStateStale && Boolean(robotStrip) && robotStrip?.estop_latched === false &&
+              !ACTIVE_MISSION_STATES.includes(robotStrip?.mission_state ?? MISSION_STATE.PENDING) &&
+              !navigationStale && Boolean(navigation) && !navigationKnownActive && !dispatching && !controlling} />
+          </View>
+        </ScrollView>
+        <View style={styles.dockFooter}>
+          <View style={styles.dockRow}>
+            <CockpitButton icon="navigate-circle-outline" label={missionActive ? missionStateLabel(missionState, zh) : (zh ? '巡检任务' : 'Inspection')}
+              active={missionActive} onPress={openInspectionPanel} />
+            <CockpitButton icon={missionState === MISSION_STATE.PAUSED ? 'play' : 'pause'}
+              disabled={!missionActive || controlling}
+              label={missionState === MISSION_STATE.PAUSED ? (zh ? '继续巡检' : 'Resume') : (zh ? '暂停巡检' : 'Pause')}
+              onPress={() => transport && !controlling && void runMissionControl((mid) =>
+                missionState === MISSION_STATE.PAUSED ? resumeMission(transport, mid) : pauseMission(transport, mid))} />
+            <CockpitButton icon="stop-circle-outline" label={zh ? '停止巡检' : 'Stop patrol'} danger
+              disabled={!missionActive || controlling} onPress={confirmCancelMission} />
+          </View>
+          <View style={styles.dockRow}>
+            <TravelSpeedControl />
+            <RecordingControl zh={zh} />
+          </View>
         </View>
       </View>
 
@@ -1108,31 +1155,42 @@ export function ControlCockpit({
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.bgBase, overflow: 'hidden' },
-  offlineBackground: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: theme.colors.bgBase },
-  offlineTitle: { color: theme.colors.textPrimary, fontSize: 19, fontWeight: '700' },
+  offlineBackground: { flex: 1, alignItems: 'center', paddingTop: '16%', gap: 10, backgroundColor: theme.colors.bgBase },
+  offlineTitle: { color: theme.colors.textSecondary, fontSize: 15, fontWeight: '600' },
   offlineMessage: { color: theme.colors.textMuted, fontSize: 13 },
   reticle: { position: 'absolute', left: '50%', top: '50%', width: 42, height: 42, marginLeft: -21, marginTop: -21, borderRadius: 21, borderWidth: 1, borderColor: '#FFFFFF38' },
   reticleH: { position: 'absolute', width: 12, height: 1, backgroundColor: '#FFFFFF60', top: 20, left: 15 },
   reticleV: { position: 'absolute', width: 1, height: 12, backgroundColor: '#FFFFFF60', top: 15, left: 20 },
-  telemetryDock: { position: 'absolute', top: 61, maxWidth: '57%' },
+  telemetryDock: { position: 'absolute', flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  traffic: { flexShrink: 0, minHeight: 30, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 10, backgroundColor: theme.colors.bgElevated + 'F5', borderWidth: 1, borderColor: theme.colors.borderDefault },
   navigationFeedback: { color: theme.colors.textPrimary, fontSize: 10, textAlign: 'center' },
-  controlDock: { position: 'absolute', left: '25%', right: '25%', padding: 8, borderRadius: 14, gap: 5, backgroundColor: theme.colors.bgElevated + 'F2', borderWidth: 1, borderColor: theme.colors.borderDefault },
+  controlDock: { position: 'absolute', left: '25%', right: '25%', borderRadius: 18, backgroundColor: theme.colors.bgElevated + 'FA', borderWidth: 1, borderColor: theme.colors.borderDefault, overflow: 'hidden' },
+  hiddenDock: { display: 'none' },
+  dockScroll: { flexGrow: 0, flexShrink: 1 },
+  dockContent: { gap: 6, padding: 8 },
   dockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  topBar: { position: 'absolute', top: 0, left: 0, right: 0, minHeight: 66, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, paddingBottom: 8 },
-  topGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cockpitButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'EB' },
+  dockToolsToggle: { minHeight: 33, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, borderTopWidth: 1, borderColor: theme.colors.borderSubtle },
+  dockToolsLabel: { flex: 1, color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600' },
+  dockFooter: { gap: 5, borderTopWidth: 1, borderColor: theme.colors.borderSubtle, padding: 7, backgroundColor: theme.colors.bgSurface, flexShrink: 0 },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  topGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cockpitButton: { minHeight: 40, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'F5' },
   cockpitButtonActive: { borderColor: theme.colors.accentPrimary + 'AA', backgroundColor: theme.colors.accentPrimaryMuted },
   cockpitButtonDanger: { borderColor: theme.colors.statusError + '99', backgroundColor: theme.colors.statusErrorGlow },
-  cockpitButtonText: { color: theme.colors.textPrimary, fontSize: 10, fontWeight: '700' },
+  cockpitButtonText: { flexShrink: 1, color: theme.colors.textPrimary, fontSize: 11, fontWeight: '700' },
   cockpitButtonDangerText: { color: theme.colors.statusError },
-  connectionPill: { maxWidth: 230, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'EB' },
+  connectionPill: { maxWidth: 170, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'F5' },
   connectionDot: { width: 8, height: 8, borderRadius: 4 },
   connectionLabel: { color: theme.colors.textPrimary, fontSize: 11, fontWeight: '700' },
-  sceneSwitch: { flexDirection: 'row', padding: 3, borderRadius: 13, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'EB' },
-  sceneSwitchItem: { height: 38, minWidth: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 10 },
+  sceneTools: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  sceneSwitch: { flexShrink: 1, flexDirection: 'row', padding: 3, gap: 3, borderRadius: 11, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated + 'F5' },
+  sceneSwitchItem: { height: 34, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 9, borderRadius: 7 },
   sceneSwitchItemActive: { backgroundColor: theme.colors.accentPrimaryMuted },
   sceneSwitchText: { color: theme.colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  sceneSwitchTextActive: { color: theme.colors.textPrimary },
+  sceneSwitchTextActive: { color: theme.colors.accentPrimary },
+  streamToggle: { minWidth: 36, height: 40, paddingHorizontal: 8, gap: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.borderDefault, borderRadius: 10, backgroundColor: theme.colors.bgElevated + 'F5' },
+  streamToggleActive: { borderColor: theme.colors.accentPrimary + '70', backgroundColor: theme.colors.bgElevated },
+  streamToggleText: { color: theme.colors.textSecondary, fontSize: 10, fontWeight: '700' },
   hiddenLayoutManager: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
   goalEditor: { position: 'absolute', alignSelf: 'center', maxWidth: '50%', minHeight: 54, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.accentPrimary + 'AA', backgroundColor: theme.colors.bgElevated + 'F2' },
   goalEditorCopy: { minWidth: 128, paddingHorizontal: 3 },

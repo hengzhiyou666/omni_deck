@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRosStore } from '../stores/useRosStore';
 import { buildWebSocketUrl } from '../lib/ros';
 import { useRouter } from 'expo-router';
-import { theme } from '../constants/theme';
 import { autoDetect, parseInput, type DetectionResult } from '../lib/auto-detect';
 import type { TransportType } from '../lib/transport';
 import { useTranslation } from '../lib/i18n';
@@ -148,6 +147,8 @@ export function ConnectionForm() {
       />
       <View style={styles.transportRow}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ selected: transportType === 'rosbridge' }}
           style={[styles.transportOption, transportType === 'rosbridge' && styles.transportActive]}
           onPress={() => handleTransportSelect('rosbridge')}
         >
@@ -159,6 +160,8 @@ export function ConnectionForm() {
           )}
         </TouchableOpacity>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ selected: transportType === 'foxglove' }}
           style={[styles.transportOption, transportType === 'foxglove' && styles.transportActive]}
           onPress={() => handleTransportSelect('foxglove')}
         >
@@ -202,12 +205,14 @@ export function ConnectionForm() {
       )}
       <View style={styles.buttons}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isDisabled, busy: isConnecting }}
           style={[styles.button, styles.connectButton, isDisabled && styles.disabled]}
           onPress={handleConnect}
           disabled={isDisabled}
         >
           {isConnecting ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={theme.colors.onAccent} />
           ) : (
             <Text style={styles.connectButtonText}>{t('connect.button')}</Text>
           )}
@@ -218,15 +223,10 @@ export function ConnectionForm() {
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  container: { padding: 18 },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-    marginBottom: 8,
-  },
+  container: { gap: theme.spacing.sm },
+  label: { ...theme.typography.headingSm, color: theme.colors.textSecondary },
   input: {
-    backgroundColor: theme.colors.bgSurface,
+    backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
     borderRadius: theme.radius.md,
@@ -240,7 +240,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   transportRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 12,
   },
   transportOption: {
     flex: 1,
@@ -253,8 +252,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     justifyContent: 'center' as const,
   },
   transportActive: {
-    backgroundColor: theme.colors.accentPrimary,
-    borderColor: theme.colors.accentPrimary,
+    backgroundColor: theme.colors.accentPrimaryMuted,
+    borderColor: theme.colors.borderFocus,
   },
   transportText: {
     fontSize: 12,
@@ -264,9 +263,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     textTransform: 'uppercase' as const,
   },
   transportTextActive: {
-    color: theme.colors.bgBase,
+    color: theme.colors.accentPrimary,
   },
-  buttons: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  buttons: { flexDirection: 'row', marginTop: theme.spacing.xs },
   button: {
     flex: 1,
     minHeight: 50,
@@ -281,7 +280,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0,
-    color: theme.colors.bgBase,
+    color: theme.colors.onAccent,
     textTransform: 'uppercase' as const,
   },
   disabled: { opacity: 0.35 },
@@ -292,19 +291,18 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     padding: 10,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    marginTop: 8,
   },
   detectProbing: {
-    backgroundColor: '#4A9EFF08',
-    borderColor: '#4A9EFF20',
+    backgroundColor: theme.colors.bgElevated,
+    borderColor: theme.colors.borderSubtle,
   },
   detectSuccess: {
-    backgroundColor: '#34D39910',
-    borderColor: '#34D39930',
+    backgroundColor: theme.colors.statusConnectedGlow,
+    borderColor: theme.colors.statusConnected + '40',
   },
   detectFailure: {
-    backgroundColor: '#EF444410',
-    borderColor: '#EF444430',
+    backgroundColor: theme.colors.statusErrorGlow,
+    borderColor: theme.colors.statusError + '40',
   },
   detectProbingText: {
     fontFamily: 'SpaceMono',
@@ -331,12 +329,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flexShrink: 0,
   },
   retryBtn: {
-    padding: 2,
+    padding: theme.spacing.sm,
   },
   autoTag: {
     fontFamily: 'SpaceMono',
     fontSize: 9,
-    color: '#34D399CC',
+    color: theme.colors.accentPrimary,
     letterSpacing: 0.4,
   },
 });

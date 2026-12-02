@@ -7,7 +7,6 @@ import { useRouter, useSegments } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { theme } from "../constants/theme";
 import { useLayoutStore } from "../stores/useLayoutStore";
 import { useRosStore } from "../stores/useRosStore";
 import { useSettingsStore } from "../stores/useSettingsStore";
@@ -79,26 +78,25 @@ export function CustomTabBar({
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? (config ? pc(config.labelKey) : route.name)}
               onPress={onPress}
               onLongPress={onLongPress}
               style={styles.tab}
               activeOpacity={0.7}
             >
               <View style={styles.labelContainer}>
-                <Ionicons
-                  name={config?.icon ?? 'ellipse-outline'}
-                  size={21}
-                  color={color}
-                />
-                <Text style={[styles.label, { color }]} numberOfLines={1}>
+                <View style={[styles.tabIcon, isFocused && styles.tabIconActive, route.name === "control" && styles.controlIcon]}>
+                  <Ionicons
+                    name={config?.icon ?? 'ellipse-outline'}
+                    size={20}
+                    color={route.name === "control" ? theme.colors.onAccent : color}
+                  />
+                  {route.name === "index" && isConnected && <View style={styles.statusDot} />}
+                </View>
+                <Text style={[styles.label, { color }, isFocused && styles.labelActive]} numberOfLines={1}>
                   {config ? pc(config.labelKey) : route.name}
                 </Text>
-                {route.name === "index" && isConnected && (
-                  <View style={styles.statusDot} />
-                )}
               </View>
-              {isFocused && <View style={styles.activeIndicator} />}
             </TouchableOpacity>
           );
         })}
@@ -139,7 +137,7 @@ export function LandscapeTabRail() {
         isLeft
           ? { borderRightWidth: 1, borderLeftWidth: 0, paddingLeft: sideInset }
           : { borderLeftWidth: 1, borderRightWidth: 0, paddingRight: sideInset },
-        { width: RAIL_WIDTH + sideInset },
+        { width: RAIL_WIDTH + sideInset, paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}
     >
       {TAB_ROUTES.map((routeName, index) => {
@@ -162,10 +160,13 @@ export function LandscapeTabRail() {
             style={[styles.railTab, isFocused && styles.railTabActive]}
             activeOpacity={0.7}
           >
-            <Ionicons name={config.icon} size={22} color={iconColor} />
-            {routeName === "index" && isConnected && (
-              <View style={styles.railStatusDot} />
-            )}
+            <View style={[styles.railIcon, routeName === "control" && styles.controlIcon]}>
+              <Ionicons name={config.icon} size={19} color={routeName === "control" ? theme.colors.onAccent : iconColor} />
+              {routeName === "index" && isConnected && <View style={styles.statusDot} />}
+            </View>
+            <Text style={[styles.railLabel, { color: iconColor }, isFocused && styles.labelActive]} numberOfLines={1}>
+              {pc(config.labelKey)}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -195,7 +196,7 @@ export function LandscapeTabRail() {
             <Ionicons
               name={editMode ? "checkmark" : "pencil-outline"}
               size={20}
-              color={editMode ? "#FFFFFF" : theme.colors.textMuted}
+              color={editMode ? theme.colors.onAccent : theme.colors.textMuted}
             />
           </TouchableOpacity>
         </View>
@@ -207,17 +208,15 @@ export function LandscapeTabRail() {
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   // Portrait bottom bar
   container: {
-    backgroundColor: theme.colors.bgBase,
+    backgroundColor: theme.colors.bgElevated,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderSubtle,
   },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: theme.colors.bgBase,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderSubtle,
     minHeight: theme.sizes.bottomBar,
-    paddingTop: 7,
-    paddingBottom: 6,
-    marginHorizontal: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   tab: {
     flex: 1,
@@ -231,13 +230,24 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     alignItems: "center",
     gap: 3,
   },
+  tabIcon: {
+    width: 42,
+    height: 30,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabIconActive: { backgroundColor: theme.colors.accentPrimaryMuted },
+  controlIcon: { backgroundColor: theme.colors.accentPrimary },
   statusDot: {
     position: "absolute",
-    top: 1,
-    right: -9,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    top: 2,
+    right: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: theme.colors.bgElevated,
     backgroundColor: theme.colors.statusConnected,
   },
   label: {
@@ -245,41 +255,35 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: "600",
     letterSpacing: 0,
   },
-  activeIndicator: {
-    position: "absolute",
-    top: -7,
-    width: 30,
-    height: 3,
-    borderRadius: 1,
-    backgroundColor: theme.colors.accentPrimary,
-  },
+  labelActive: { fontWeight: '700' },
   // Landscape side rail
   railContainer: {
-    backgroundColor: theme.colors.bgBase,
+    backgroundColor: theme.colors.bgElevated,
     borderColor: theme.colors.borderSubtle,
     justifyContent: "center",
     alignItems: "center",
   },
   railTab: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 54,
+    minHeight: 46,
+    borderRadius: theme.radius.md,
     alignItems: "center",
     justifyContent: "center",
-    marginVertical: 4,
+    gap: 1,
+    paddingHorizontal: 2,
+    marginVertical: 2,
   },
   railTabActive: {
-    backgroundColor: theme.colors.accentPrimary + "20",
+    backgroundColor: theme.colors.accentPrimaryMuted,
   },
-  railStatusDot: {
-    position: "absolute",
-    bottom: 4,
-    right: 4,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: theme.colors.statusConnected,
+  railIcon: {
+    width: 34,
+    height: 24,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  railLabel: { fontSize: 9, fontWeight: '600' },
   railControls: {
     alignItems: "center",
     marginTop: 8,

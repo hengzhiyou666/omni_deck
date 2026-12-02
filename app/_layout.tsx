@@ -5,7 +5,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
@@ -31,6 +31,7 @@ import { bestEffortReleaseControl } from '../lib/control-authority';
 import { useControlAuthorityStore } from '../stores/useControlAuthorityStore';
 import { useAutonomyRuntimeFeed } from '../hooks/useAutonomyRuntimeFeed';
 import { useMissionFeed } from '../hooks/useMissionFeed';
+import { themes } from '../constants/theme';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -69,6 +70,22 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const themeMode = useThemeMode();
+  const colors = themes[themeMode].colors;
+  const navigationTheme = useMemo(() => {
+    const base = themeMode === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: colors.bgBase,
+        card: colors.bgElevated,
+        text: colors.textPrimary,
+        border: colors.borderSubtle,
+        primary: colors.accentPrimary,
+        notification: colors.statusError,
+      },
+    };
+  }, [colors, themeMode]);
   // 自主运行模式属于全局机器人状态，不能依赖“控制”页面是否挂载。否则切换到
   // 首页或任务页后，模式按钮和总览会继续显示上一张过期快照。
   useAutonomyRuntimeFeed();
@@ -116,9 +133,9 @@ function RootLayoutNav() {
   }, [keepAwake, connectionStatus]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bgBase }}>
       <ErrorBoundary>
-        <ThemeProvider value={themeMode === 'dark' ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={navigationTheme}>
           <ControlAuthoritySession />
           <TravelSpeedSession />
           <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />

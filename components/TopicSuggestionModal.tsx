@@ -2,7 +2,6 @@ import { useThemeStyles } from '../hooks/useAppTheme';
 import type { AppTheme } from '../constants/theme';
 import React from 'react';
 import { View, Text, TouchableOpacity, Modal, ScrollView, StyleSheet } from 'react-native';
-import { theme } from '../constants/theme';
 import type { TopicSuggestion } from '../lib/topic-detection';
 import { PRESET_TEMPLATES } from '../constants/presets';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,30 +27,38 @@ export function TopicSuggestionModal({ visible, suggestion, onAccept, onDismiss 
   const presetName = PRESET_TEMPLATES.find((p) => p.id === suggestion.presetId)?.name ?? suggestion.presetId;
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.modalHeading}><View style={styles.headingIcon}><Ionicons name="sparkles-outline" size={22} color={theme.colors.accentPrimary} /></View><View><Text style={styles.title}>{language === 'zh' ? '发现机器人能力' : 'Robot capabilities found'}</Text><Text style={styles.headingHint}>{language === 'zh' ? '根据实时 Topics 推荐工作区' : 'Workspace suggested from live topics'}</Text></View></View>
+        <View style={styles.container} accessibilityViewIsModal>
+          <View style={styles.modalHeading}>
+            <View style={styles.headingIcon}>
+              <Ionicons name="grid-outline" size={22} color={theme.colors.accentPrimary} />
+            </View>
+            <View style={styles.headingCopy}>
+              <Text style={styles.title}>{language === 'zh' ? '发现机器人能力' : 'Robot capabilities found'}</Text>
+              <Text style={styles.headingHint}>{language === 'zh' ? '根据实时话题推荐工作区' : 'Workspace suggested from live topics'}</Text>
+            </View>
+          </View>
+
+          <View style={styles.suggestion}>
+            <Text style={styles.suggestLabel}>{language === 'zh' ? '推荐工作区' : 'Suggested workspace'}</Text>
+            <Text style={styles.suggestName}>{presetName}</Text>
+          </View>
 
           <ScrollView style={styles.topicList}>
             {suggestion.detectedTopics.map((topic) => (
               <View key={topic.name} style={styles.topicRow}>
-                <Text style={styles.topicName} numberOfLines={1}>{topic.name}</Text>
-                <Text style={styles.topicType}>{shortType(topic.type)}</Text>
+                <Text style={styles.topicName} numberOfLines={1} ellipsizeMode="middle">{topic.name}</Text>
+                <Text style={styles.topicType} numberOfLines={1}>{shortType(topic.type)}</Text>
               </View>
             ))}
           </ScrollView>
 
-          <View style={styles.suggestion}>
-            <Text style={styles.suggestLabel}>{language === 'zh' ? '推荐工作区' : 'SUGGESTED WORKSPACE'}</Text>
-            <Text style={styles.suggestName}>{presetName}</Text>
-          </View>
-
           <View style={styles.buttonRow}>
-            <TouchableOpacity style={[styles.button, styles.dismissButton]} onPress={onDismiss}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.button, styles.dismissButton]} onPress={onDismiss}>
               <Text style={styles.dismissText}>{language === 'zh' ? '暂不使用' : 'Not now'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.button, styles.acceptButton]} onPress={onAccept}>
+            <TouchableOpacity accessibilityRole="button" style={[styles.button, styles.acceptButton]} onPress={onAccept}>
               <Text style={styles.acceptText}>{language === 'zh' ? '应用推荐' : 'Apply'}</Text>
             </TouchableOpacity>
           </View>
@@ -64,33 +71,43 @@ export function TopicSuggestionModal({ visible, suggestion, onAccept, onDismiss 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: '#000000CC',
+    backgroundColor: '#08162180',
     justifyContent: 'center',
-    padding: 24,
+    alignItems: 'center',
+    padding: 16,
   },
   container: {
     backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.lg,
-    padding: 20,
+    borderRadius: theme.radius.xl,
+    padding: 16,
+    gap: 12,
+    width: '100%',
+    maxWidth: 480,
+    maxHeight: '100%',
   },
-  modalHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  headingIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: theme.colors.accentPrimaryMuted, alignItems: 'center', justifyContent: 'center' },
-  headingHint: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
+  modalHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headingIcon: { width: 44, height: 44, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimaryMuted, alignItems: 'center', justifyContent: 'center' },
+  headingCopy: { flex: 1, minWidth: 0 },
+  headingHint: { ...theme.typography.bodySm, color: theme.colors.textSecondary, marginTop: 2 },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...theme.typography.headingMd,
     color: theme.colors.textPrimary,
   },
   topicList: {
-    maxHeight: 200,
+    maxHeight: 148,
+    flexShrink: 1,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
   },
   topicRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderSubtle,
   },
@@ -104,32 +121,29 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   topicType: {
     fontFamily: 'SpaceMono',
     fontSize: 11,
-    color: theme.colors.textMuted,
+    color: theme.colors.textSecondary,
+    maxWidth: '43%',
   },
   suggestion: {
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderDefault,
-    alignItems: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: theme.colors.accentPrimary,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accentPrimaryMuted,
   },
   suggestLabel: {
-    fontFamily: 'SpaceMono',
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    letterSpacing: 0.8,
+    ...theme.typography.labelSm,
+    color: theme.colors.textSecondary,
   },
   suggestName: {
-    fontFamily: 'SpaceMono',
-    fontSize: 16,
-    fontWeight: '700',
+    ...theme.typography.headingSm,
     color: theme.colors.textPrimary,
     marginTop: 4,
   },
   buttonRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 20,
   },
   button: {
     flex: 1,
@@ -141,6 +155,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   dismissButton: {
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
+    backgroundColor: theme.colors.bgSurface,
   },
   dismissText: {
     fontSize: 14,
@@ -153,6 +168,6 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   acceptText: {
     fontSize: 14,
     fontWeight: '700',
-    color: theme.colors.bgBase,
+    color: theme.colors.onAccent,
   },
 });

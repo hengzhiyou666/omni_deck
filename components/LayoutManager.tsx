@@ -8,7 +8,6 @@ import { useLayoutStore } from '../stores/useLayoutStore';
 import { usePresetsStore } from '../stores/usePresetsStore';
 import { createWidgetNode } from '../types/layout';
 import { ConfirmDialog } from './ConfirmDialog';
-import { theme } from '../constants/theme';
 
 export function LayoutManager() {
   const { theme, styles } = useThemeStyles(createStyles);
@@ -105,7 +104,7 @@ export function LayoutManager() {
     <View style={styles.container}>
       <TouchableOpacity style={styles.selector} onPress={() => setListVisible(true)}>
         <Ionicons name="grid-outline" size={14} color={theme.colors.textSecondary} />
-        <Text style={styles.selectorText}>{activeLayout?.name || 'Layout'}</Text>
+        <Text numberOfLines={1} style={styles.selectorText}>{activeLayout?.name || 'Layout'}</Text>
         <Ionicons name="chevron-down" size={14} color={theme.colors.textMuted} />
       </TouchableOpacity>
 
@@ -116,7 +115,7 @@ export function LayoutManager() {
         <Ionicons
           name={editMode ? 'checkmark' : 'pencil-outline'}
           size={14}
-          color={editMode ? '#FFFFFF' : theme.colors.textSecondary}
+          color={editMode ? theme.colors.onAccent : theme.colors.textSecondary}
         />
         <Text style={[styles.editText, editMode && styles.editTextActive]}>
           {editMode ? 'Done' : 'Edit'}
@@ -137,18 +136,21 @@ export function LayoutManager() {
           <View style={styles.modalContent}>
             {/* Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>LAYOUTS</Text>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Layouts</Text>
               <View style={styles.headerActions}>
                 <TouchableOpacity
                   onPress={() => { setPresetsVisible(true); setListVisible(false); }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={{ marginRight: 12 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Saved presets"
+                  style={styles.headerButton}
                 >
                   <Ionicons name="bookmark-outline" size={20} color={theme.colors.textMuted} />
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setAddStep('name')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add layout"
+                  style={[styles.headerButton, styles.headerPrimary]}
                 >
                   <Ionicons name="add" size={22} color={theme.colors.accentPrimary} />
                 </TouchableOpacity>
@@ -186,7 +188,7 @@ export function LayoutManager() {
 
             {/* Add layout: preset picker step */}
             {addStep === 'preset' && (
-              <ScrollView>
+              <ScrollView style={styles.listScroll} contentContainerStyle={styles.listBody}>
                 <TouchableOpacity style={styles.backRow} onPress={() => setAddStep('name')}>
                   <Ionicons name="chevron-back" size={14} color={theme.colors.textMuted} />
                   <Text style={styles.backText}>Choose preset</Text>
@@ -205,7 +207,7 @@ export function LayoutManager() {
 
             {/* Layout list */}
             {addStep === 'none' && (
-              <ScrollView>
+              <ScrollView style={styles.listScroll} contentContainerStyle={styles.listBody}>
                 {layouts.map((layout) => (
                   <View
                     key={layout.id}
@@ -225,10 +227,16 @@ export function LayoutManager() {
                       />
                     ) : (
                       <TouchableOpacity
-                        style={{ flex: 1 }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: layout.id === activeLayoutId }}
+                        style={styles.layoutLink}
                         onPress={() => { setActiveLayout(layout.id); setListVisible(false); }}
                       >
-                        <Text style={[
+                        <View style={styles.layoutIcon}>
+                          <Ionicons name={layout.id === activeLayoutId ? 'checkmark' : 'grid-outline'} size={16}
+                            color={layout.id === activeLayoutId ? theme.colors.accentPrimary : theme.colors.textMuted} />
+                        </View>
+                        <Text numberOfLines={2} style={[
                           styles.layoutName,
                           layout.id === activeLayoutId && styles.layoutNameActive,
                         ]}>
@@ -240,20 +248,26 @@ export function LayoutManager() {
                     <View style={styles.rowActions}>
                       <TouchableOpacity
                         onPress={() => startRename(layout.id, layout.name)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Rename ${layout.name}`}
+                        style={styles.rowButton}
                       >
                         <Ionicons name="pencil-outline" size={15} color={theme.colors.textMuted} />
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => handleSaveAsPreset(layout)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Save ${layout.name} as preset`}
+                        style={styles.rowButton}
                       >
                         <Ionicons name="bookmark-outline" size={15} color={theme.colors.textMuted} />
                       </TouchableOpacity>
                       {layouts.length > 1 && (
                         <TouchableOpacity
                           onPress={() => setConfirmDelete(layout.id)}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${layout.name}`}
+                          style={styles.rowButton}
                         >
                           <Ionicons name="trash-outline" size={15} color={theme.colors.textMuted} />
                         </TouchableOpacity>
@@ -276,8 +290,9 @@ export function LayoutManager() {
         >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>SAVED PRESETS</Text>
-              <TouchableOpacity onPress={() => { setPresetsVisible(false); setListVisible(true); }}>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Saved presets</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" style={styles.headerButton}
+                onPress={() => { setPresetsVisible(false); setListVisible(true); }}>
                 <Ionicons name="close" size={20} color={theme.colors.textMuted} />
               </TouchableOpacity>
             </View>
@@ -290,13 +305,15 @@ export function LayoutManager() {
                 </Text>
               </View>
             ) : (
-              <ScrollView>
+              <ScrollView style={styles.listScroll} contentContainerStyle={styles.listBody}>
                 {presets.map((p) => (
                   <View key={p.id} style={styles.layoutItem}>
                     <Text style={styles.layoutName}>{p.name}</Text>
                     <TouchableOpacity
                       onPress={() => setConfirmDeletePreset(p.id)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete preset ${p.name}`}
+                      style={styles.rowButton}
                     >
                       <Ionicons name="trash-outline" size={15} color={theme.colors.textMuted} />
                     </TouchableOpacity>
@@ -313,7 +330,7 @@ export function LayoutManager() {
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSavePresetFor(null)}>
           <View style={[styles.modalContent, { maxHeight: undefined }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>SAVE AS PRESET</Text>
+              <Text accessibilityRole="header" style={styles.modalTitle}>Save as preset</Text>
             </View>
             <View style={styles.addPane}>
               <TextInput
@@ -326,7 +343,7 @@ export function LayoutManager() {
                 onSubmitEditing={commitSavePreset}
               />
               <TouchableOpacity style={styles.savePresetBtn} onPress={commitSavePreset}>
-                <Ionicons name="bookmark" size={16} color="#FFFFFF" />
+                <Ionicons name="bookmark" size={16} color={theme.colors.onAccent} />
                 <Text style={styles.savePresetBtnText}>Save Preset</Text>
               </TouchableOpacity>
             </View>
@@ -364,26 +381,32 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   selector: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.bgSurface,
+    flexShrink: 1,
+    minWidth: 0,
+    minHeight: 36,
+    gap: 8,
+    backgroundColor: theme.colors.bgInset,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.md,
     paddingVertical: 6,
     paddingHorizontal: 12,
   },
   selectorText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 12,
-    color: theme.colors.textSecondary,
+    ...theme.typography.labelSm,
+    flexShrink: 1,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
   },
   editButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    minHeight: 36,
+    gap: 6,
+    backgroundColor: theme.colors.bgInset,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
-    borderRadius: theme.radius.pill,
+    borderRadius: theme.radius.md,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -392,58 +415,74 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     borderColor: theme.colors.accentPrimary,
   },
   editText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 10,
+    ...theme.typography.labelSm,
+    fontWeight: '700',
     color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   editTextActive: {
-    color: '#FFFFFF',
+    color: theme.colors.onAccent,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: '#00000088',
+    backgroundColor: '#071422A6',
+    alignItems: 'center',
     justifyContent: 'center',
-    padding: 40,
+    padding: 14,
   },
   modalContent: {
     backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.lg,
-    maxHeight: '60%',
+    borderRadius: theme.radius.xl,
+    width: '100%',
+    maxWidth: 510,
+    maxHeight: '92%',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderSubtle,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
+  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgInset },
+  headerPrimary: { backgroundColor: theme.colors.accentPrimaryMuted },
   modalTitle: {
-    ...theme.typography.label,
-    color: theme.colors.textSecondary,
+    ...theme.typography.headingMd,
+    color: theme.colors.textPrimary,
   },
+  listScroll: { flexShrink: 1 },
+  listBody: { padding: 10, gap: 6 },
   layoutItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderSubtle,
+    minHeight: 54,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    backgroundColor: theme.colors.bgInset,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: theme.radius.md,
   },
   layoutItemActive: {
     backgroundColor: theme.colors.accentPrimaryMuted,
+    borderColor: theme.colors.accentPrimary + '66',
   },
+  layoutLink: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  layoutIcon: { width: 28, height: 28, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.bgElevated },
   layoutName: {
-    fontFamily: 'SpaceMono',
-    fontSize: 14,
+    ...theme.typography.bodySm,
+    fontWeight: '600',
     color: theme.colors.textPrimary,
     flex: 1,
   },
@@ -453,12 +492,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   rowActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 2,
   },
+  rowButton: { width: 36, height: 42, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
   renameInput: {
     flex: 1,
-    fontFamily: 'SpaceMono',
-    fontSize: 14,
+    ...theme.typography.bodySm,
     color: theme.colors.textPrimary,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.accentPrimary,
@@ -466,20 +505,18 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginRight: 8,
   },
   addPane: {
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderSubtle,
-    gap: 10,
+    padding: 16,
+    gap: 12,
   },
   addInput: {
-    fontFamily: 'SpaceMono',
-    fontSize: 13,
+    ...theme.typography.bodySm,
+    minHeight: 44,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.bgSurface,
+    backgroundColor: theme.colors.bgInset,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: 10,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: 12,
     paddingVertical: 8,
   },
   addActions: {
@@ -491,31 +528,28 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
+    gap: 7,
+    minHeight: 44,
     borderWidth: 1,
     borderColor: theme.colors.borderDefault,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.bgInset,
   },
   addBtnText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 11,
+    ...theme.typography.labelSm,
+    fontWeight: '700',
     color: theme.colors.textSecondary,
   },
   backRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderSubtle,
+    gap: 7,
+    minHeight: 40,
+    paddingHorizontal: 5,
   },
   backText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    ...theme.typography.labelSm,
+    color: theme.colors.textSecondary,
   },
   emptyPresets: {
     padding: 24,
@@ -527,21 +561,17 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: theme.colors.accentPrimary,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.md,
     paddingVertical: 12,
   },
   savePresetBtnText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 13,
+    ...theme.typography.bodySm,
     fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
+    color: theme.colors.onAccent,
   },
   emptyPresetsText: {
-    fontFamily: 'SpaceMono',
-    fontSize: 11,
-    color: theme.colors.textMuted,
+    ...theme.typography.bodySm,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 18,
   },
 });

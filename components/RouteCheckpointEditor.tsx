@@ -15,7 +15,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { theme } from '../constants/theme';
 import { buildRoutePointPresets } from '../lib/mission/checkpoint-editor';
 import {
   getRouteCheckpoints,
@@ -256,6 +255,7 @@ export function RouteCheckpointEditor({
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
         <View style={styles.dialog}>
           <View style={styles.header}>
+            <View style={styles.headerIcon}><Ionicons name="location-outline" size={23} color={theme.colors.accentPrimary} /></View>
             <View style={styles.heading}>
               <Text style={styles.title}>{zh ? '编辑路线检查点' : 'Edit route checkpoints'}</Text>
               <Text style={styles.subtitle} numberOfLines={2}>
@@ -549,7 +549,7 @@ export function RouteCheckpointEditor({
               style={[styles.primaryButton, (!plan || !!validationError || saving) && styles.disabled]}
               onPress={() => void save()}
             >
-              {saving ? <ActivityIndicator size="small" color={theme.colors.bgBase} /> : <Ionicons name="save-outline" size={18} color={theme.colors.bgBase} />}
+              {saving ? <ActivityIndicator size="small" color={theme.colors.onAccent} /> : <Ionicons name="save-outline" size={18} color={theme.colors.onAccent} />}
               <Text style={styles.primaryText}>{saving ? (zh ? '正在保存…' : 'Saving…') : (zh ? '保存检查点' : 'Save checkpoints')}</Text>
             </TouchableOpacity>
           </View>
@@ -572,7 +572,7 @@ function NumericInput({
   decimal?: boolean;
   onChange: (value: number) => void;
 }) {
-  const { theme, styles } = useThemeStyles(createStyles);
+  const { styles } = useThemeStyles(createStyles);
   return (
     <View style={styles.numericInput}>
       <TextInput
@@ -589,31 +589,32 @@ function NumericInput({
 }
 
 const createStyles = (theme: AppTheme) => StyleSheet.create({
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 8, backgroundColor: '#000000B8' },
-  dialog: { width: 780, maxWidth: '98%', height: '94%', maxHeight: 760, borderRadius: theme.radius.xl, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated, overflow: 'hidden' },
-  header: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.colors.borderSubtle },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: '#09121BB3' },
+  dialog: { width: 780, maxWidth: '100%', height: '94%', maxHeight: 760, borderRadius: theme.radius.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated, overflow: 'hidden' },
+  header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.borderSubtle },
+  headerIcon: { width: 43, height: 43, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
   heading: { flex: 1, minWidth: 0 },
   title: { ...theme.typography.headingMd, color: theme.colors.textPrimary },
-  subtitle: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 3 },
+  subtitle: { ...theme.typography.monoXs, color: theme.colors.textMuted, marginTop: 2 },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.bgSurface },
-  body: { flex: 1, minHeight: 0 },
+  body: { flex: 1, minHeight: 0, backgroundColor: theme.colors.bgBase },
   centerState: { flex: 1, minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 18 },
   stateText: { ...theme.typography.bodySm, maxWidth: 430, color: theme.colors.textMuted, textAlign: 'center' },
   errorText: { ...theme.typography.bodySm, maxWidth: 520, color: theme.colors.statusError, textAlign: 'center' },
   retryButton: { minHeight: 40, minWidth: 112, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.accentPrimary + '88' },
   retryText: { color: theme.colors.accentPrimary, fontSize: 13, fontWeight: '700' },
-  checkpointList: { padding: 12, gap: 12 },
-  guide: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimaryMuted },
-  guideText: { flex: 1, color: theme.colors.textSecondary, fontSize: 11, lineHeight: 17 },
+  checkpointList: { padding: theme.spacing.md, gap: theme.spacing.md },
+  guide: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, padding: theme.spacing.md, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimaryMuted },
+  guideText: { ...theme.typography.bodySm, flex: 1, color: theme.colors.textSecondary },
   emptyState: { minHeight: 96, alignItems: 'center', justifyContent: 'center', gap: 7, padding: 12, borderRadius: theme.radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.borderDefault },
-  checkpointCard: { gap: 9, padding: 12, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgInset },
+  checkpointCard: { gap: 11, padding: theme.spacing.md, borderRadius: theme.radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgElevated },
   checkpointHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   indexBadge: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.accentPrimaryMuted },
   indexText: { ...theme.typography.monoSm, color: theme.colors.accentPrimary, fontWeight: '700' },
-  textInput: { minHeight: 42, paddingHorizontal: 11, paddingVertical: 7, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgSurface, color: theme.colors.textPrimary, fontSize: 13 },
+  textInput: { minHeight: 42, paddingHorizontal: 11, paddingVertical: 7, borderRadius: theme.radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgInset, color: theme.colors.textPrimary, fontSize: 13 },
   checkpointName: { flex: 1, fontFamily: 'SpaceMono' },
   deleteButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.statusError + '55' },
-  fieldLabel: { ...theme.typography.labelSm, color: theme.colors.textMuted, marginTop: 2 },
+  fieldLabel: { ...theme.typography.labelSm, color: theme.colors.textSecondary, fontWeight: '700', marginTop: 2 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepButton: { width: 50, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderDefault, backgroundColor: theme.colors.bgSurface },
   stepText: { ...theme.typography.monoSm, color: theme.colors.textSecondary },
@@ -631,7 +632,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   selectedChip: { borderColor: theme.colors.accentPrimary, backgroundColor: theme.colors.accentPrimaryMuted },
   chipText: { color: theme.colors.textSecondary, fontSize: 11, fontWeight: '600' },
   selectedChipText: { color: theme.colors.accentPrimary },
-  actionRow: { minHeight: 50, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 7, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgSurface },
+  actionRow: { minHeight: 50, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 8, borderRadius: theme.radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.borderSubtle, backgroundColor: theme.colors.bgSurface },
   actionIdentity: { width: 112, flexDirection: 'row', alignItems: 'center', gap: 6 },
   actionName: { flex: 1, color: theme.colors.textValue, fontSize: 12, fontWeight: '600' },
   actionInput: { flex: 1, minWidth: 130 },
@@ -644,14 +645,14 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   addActionLabel: { color: theme.colors.textMuted, fontSize: 11, marginRight: 2 },
   addActionButton: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.accentPrimary + '44' },
   addActionText: { color: theme.colors.accentPrimary, fontSize: 11, fontWeight: '600' },
-  addCheckpointButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: theme.radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.accentPrimary + '77' },
+  addCheckpointButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: theme.radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.accentPrimary + '77', backgroundColor: theme.colors.accentPrimaryMuted },
   addCheckpointText: { color: theme.colors.accentPrimary, fontSize: 13, fontWeight: '700' },
   footerError: { paddingHorizontal: 14, paddingTop: 7, color: theme.colors.statusError, fontSize: 11, lineHeight: 16 },
   footerWarning: { paddingHorizontal: 14, paddingTop: 7, color: theme.colors.statusConnecting, fontSize: 11, lineHeight: 16 },
-  footer: { minHeight: 66, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 9, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: theme.colors.borderSubtle },
+  footer: { minHeight: 62, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 9, paddingHorizontal: theme.spacing.lg, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.borderSubtle },
   secondaryButton: { minWidth: 96, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.borderDefault },
   secondaryText: { color: theme.colors.textSecondary, fontSize: 13, fontWeight: '700' },
   primaryButton: { minWidth: 152, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14, borderRadius: theme.radius.md, backgroundColor: theme.colors.accentPrimary },
-  primaryText: { color: theme.colors.bgBase, fontSize: 13, fontWeight: '800' },
+  primaryText: { color: theme.colors.onAccent, fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.4 },
 });

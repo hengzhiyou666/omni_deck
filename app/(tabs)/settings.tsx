@@ -23,7 +23,6 @@ import { usePresetsStore } from '../../stores/usePresetsStore';
 import { useOnboardingStore } from '../../stores/useOnboardingStore';
 import { SetupGuide } from '../../components/SetupGuide';
 import { useOrientation } from '../../hooks/useOrientation';
-import { theme } from '../../constants/theme';
 import { useTranslation } from '../../lib/i18n';
 import { ProductHeader } from '../../components/ProductUI';
 
@@ -191,18 +190,27 @@ export default function SettingsScreen() {
     );
   };
 
-  const { isLandscape } = useOrientation();
+  const { isLandscape, screenWidth } = useOrientation();
+  const hasColumns = isLandscape && screenWidth >= 720;
+  const sectionHeading = (label: string, icon: keyof typeof Ionicons.glyphMap) => (
+    <View style={styles.sectionHeading}>
+      <View style={styles.sectionIcon}>
+        <Ionicons name={icon} size={16} color={theme.colors.accentPrimary} />
+      </View>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{label}</Text>
+    </View>
+  );
 
   const preferencesSection = (
     <>
-      <Text style={styles.sectionTitle}>{t('settings.preferences')}</Text>
+      {sectionHeading(t('settings.preferences'), 'options-outline')}
       <View style={styles.card}>
         <Text style={styles.rowTitle}>{language === 'zh' ? '外观主题' : 'Appearance'}</Text>
         <View style={styles.segmentedRow}>
           {(['light', 'dark', 'system'] as const).map((mode, index) => <TouchableOpacity key={mode}
             accessibilityRole="button" accessibilityState={{ selected: themeMode === mode }}
             style={[styles.segmentButton, themeMode === mode && styles.segmentButtonActive]}
-            onPress={() => setThemeMode(mode)}>
+            onPress={() => setThemeMode(mode)} activeOpacity={0.75}>
             <Text style={[styles.segmentText, themeMode === mode && styles.segmentTextActive]}>
               {(language === 'zh' ? ['浅色', '深色', '跟随系统'] : ['Light', 'Dark', 'System'])[index]}
             </Text>
@@ -218,6 +226,8 @@ export default function SettingsScreen() {
           ]).map(({ value, label }) => (
             <TouchableOpacity
               key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: language === value }}
               style={[
                 styles.segmentButton,
                 language === value && styles.segmentButtonActive,
@@ -241,6 +251,7 @@ export default function SettingsScreen() {
             <Text style={styles.rowTitle}>{t('settings.haptics')}</Text>
           </View>
           <Switch
+            accessibilityLabel={t('settings.haptics')}
             value={hapticsEnabled}
             onValueChange={setHapticsEnabled}
             trackColor={{ false: theme.colors.borderSubtle, true: theme.colors.accentPrimary }}
@@ -254,6 +265,7 @@ export default function SettingsScreen() {
             <Text style={styles.rowSubtitle}>{t('settings.keepAwakeHint')}</Text>
           </View>
           <Switch
+            accessibilityLabel={t('settings.keepAwake')}
             value={keepAwake}
             onValueChange={setKeepAwake}
             trackColor={{ false: theme.colors.borderSubtle, true: theme.colors.accentPrimary }}
@@ -267,6 +279,7 @@ export default function SettingsScreen() {
             <Text style={styles.rowSubtitle}>{t('settings.autoDetectHint')}</Text>
           </View>
           <Switch
+            accessibilityLabel={t('settings.autoDetect')}
             value={autoDetectTopics}
             onValueChange={setAutoDetectTopics}
             trackColor={{ false: theme.colors.borderSubtle, true: theme.colors.accentPrimary }}
@@ -280,6 +293,8 @@ export default function SettingsScreen() {
           {(['left', 'right'] as const).map((side) => (
             <TouchableOpacity
               key={side}
+              accessibilityRole="button"
+              accessibilityState={{ selected: tabRailSide === side }}
               style={[
                 styles.segmentButton,
                 tabRailSide === side && styles.segmentButtonActive,
@@ -299,7 +314,7 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>{t('settings.control')}</Text>
+      {sectionHeading(t('settings.control'), 'speedometer-outline')}
       <View style={styles.card}>
         <Text style={styles.rowTitle}>{t('settings.publishRate')}</Text>
         <Text style={styles.rowSubtitle}>{t('settings.publishRateHint')}</Text>
@@ -307,6 +322,8 @@ export default function SettingsScreen() {
           {PUBLISH_RATE_OPTIONS.map((rate) => (
             <TouchableOpacity
               key={rate}
+              accessibilityRole="button"
+              accessibilityState={{ selected: publishRateHz === rate }}
               style={[
                 styles.segmentButton,
                 publishRateHz === rate && styles.segmentButtonActive,
@@ -326,16 +343,16 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>{t('settings.gamepad')}</Text>
+      {sectionHeading(t('settings.gamepad'), 'game-controller-outline')}
       <View style={styles.card}>
         <Text style={styles.rowTitle}>{t('settings.autoStick')}</Text>
         <Text style={styles.rowSubtitle}>{t('settings.autoStickHint')}</Text>
-        <View style={styles.segmentedRow}>
-          <View style={[styles.segmentButton, styles.segmentButtonActive]}>
-            <Text style={[styles.segmentText, styles.segmentTextActive]}>{t('settings.leftDrive')}</Text>
+        <View style={styles.mappingRow}>
+          <View style={styles.mappingItem}>
+            <Text style={styles.mappingText}>{t('settings.leftDrive')}</Text>
           </View>
-          <View style={[styles.segmentButton, styles.segmentButtonActive]}>
-            <Text style={[styles.segmentText, styles.segmentTextActive]}>{t('settings.leftSteer')}</Text>
+          <View style={styles.mappingItem}>
+            <Text style={styles.mappingText}>{t('settings.leftSteer')}</Text>
           </View>
         </View>
         <View style={styles.divider} />
@@ -345,6 +362,8 @@ export default function SettingsScreen() {
           {DEADZONE_OPTIONS.map((dz) => (
             <TouchableOpacity
               key={dz}
+              accessibilityRole="button"
+              accessibilityState={{ selected: gamepadDeadzone === dz }}
               style={[
                 styles.segmentButton,
                 gamepadDeadzone === dz && styles.segmentButtonActive,
@@ -368,7 +387,7 @@ export default function SettingsScreen() {
 
   const fieldPickerSection = (
     <>
-      <Text style={styles.sectionTitle}>{t('settings.fieldPicker')}</Text>
+      {sectionHeading(t('settings.fieldPicker'), 'layers-outline')}
       <View style={styles.card}>
         <Text style={styles.rowTitle}>{t('settings.maxDepth')}</Text>
         <Text style={styles.rowSubtitle}>{t('settings.maxDepthHint')}</Text>
@@ -376,6 +395,8 @@ export default function SettingsScreen() {
           {DEPTH_OPTIONS.map((d) => (
             <TouchableOpacity
               key={d}
+              accessibilityRole="button"
+              accessibilityState={{ selected: fieldPickerDepth === d }}
               style={[
                 styles.segmentButton,
                 fieldPickerDepth === d && styles.segmentButtonActive,
@@ -400,6 +421,8 @@ export default function SettingsScreen() {
           {ARRAY_LIMIT_OPTIONS.map((n) => (
             <TouchableOpacity
               key={n}
+              accessibilityRole="button"
+              accessibilityState={{ selected: fieldPickerArrayLimit === n }}
               style={[
                 styles.segmentButton,
                 fieldPickerArrayLimit === n && styles.segmentButtonActive,
@@ -423,53 +446,61 @@ export default function SettingsScreen() {
 
   const securitySection = (
     <>
-      <Text style={styles.sectionTitle}>{t('settings.security')}</Text>
+      {sectionHeading(t('settings.security'), 'shield-checkmark-outline')}
       <View style={styles.card}>
-        <Text style={styles.rowSubtitle}>{t('settings.securityHint')}</Text>
+        <Text style={styles.formHint}>{t('settings.securityHint')}</Text>
         <Text style={styles.rowTitle}>{t('settings.securityHost')}</Text>
         <TextInput
+          accessibilityLabel={t('settings.securityHost')}
           style={styles.input}
           value={pairHost}
           onChangeText={setPairHost}
           placeholder="192.168.1.50"
+          placeholderTextColor={theme.colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
         />
         <Text style={styles.rowTitle}>{t('settings.securityUser')}</Text>
         <TextInput
+          accessibilityLabel={t('settings.securityUser')}
           style={styles.input}
           value={pairUser}
           onChangeText={setPairUser}
           placeholder="alice"
+          placeholderTextColor={theme.colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
         />
         <Text style={styles.rowTitle}>{t('settings.securityToken')}</Text>
         <TextInput
+          accessibilityLabel={t('settings.securityToken')}
           style={styles.input}
           value={pairToken}
           onChangeText={setPairToken}
           placeholder="omni_…"
+          placeholderTextColor={theme.colors.textMuted}
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
         />
         <Text style={styles.rowTitle}>{t('settings.securityPin')}</Text>
         <TextInput
+          accessibilityLabel={t('settings.securityPin')}
           style={styles.input}
           value={pairPin}
           onChangeText={setPairPin}
           placeholder="SPKI SHA-256"
+          placeholderTextColor={theme.colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <View style={styles.divider} />
-        <TouchableOpacity style={styles.actionRow} onPress={handleSavePairing}>
-          <Ionicons name="key-outline" size={16} color={theme.colors.accentPrimary} />
-          <Text style={styles.actionText}>{t('settings.securitySave')}</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.primaryAction} onPress={handleSavePairing}>
+          <Ionicons name="key-outline" size={17} color={theme.colors.onAccent} />
+          <Text style={styles.primaryActionText}>{t('settings.securitySave')}</Text>
         </TouchableOpacity>
-        <View style={styles.divider} />
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !pairing }}
           style={[styles.actionRow, !pairing && styles.actionRowDisabled]}
           onPress={handleClearPairing}
           disabled={!pairing}
@@ -489,9 +520,11 @@ export default function SettingsScreen() {
 
   const dataSection = (
     <>
-      <Text style={styles.sectionTitle}>{t('settings.data')}</Text>
+      {sectionHeading(t('settings.data'), 'archive-outline')}
       <View style={styles.card}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !robotUrl }}
           style={[styles.actionRow, !robotUrl && styles.actionRowDisabled]}
           onPress={handleResetLayouts}
           disabled={!robotUrl}
@@ -505,15 +538,15 @@ export default function SettingsScreen() {
             {t('settings.resetLayouts')}
           </Text>
         </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity style={styles.actionRow} onPress={handleClearConnections}>
+        <View style={styles.rowDivider} />
+        <TouchableOpacity accessibilityRole="button" style={styles.actionRow} onPress={handleClearConnections}>
           <Ionicons name="wifi-outline" size={16} color={theme.colors.statusError} />
           <Text style={[styles.actionText, styles.actionTextDestructive]}>
             {t('settings.clearConnections')}
           </Text>
         </TouchableOpacity>
-        <View style={styles.divider} />
-        <TouchableOpacity style={styles.actionRow} onPress={handleResetAll}>
+        <View style={styles.rowDivider} />
+        <TouchableOpacity accessibilityRole="button" style={styles.actionRow} onPress={handleResetAll}>
           <Ionicons name="trash-outline" size={16} color={theme.colors.statusError} />
           <Text style={[styles.actionText, styles.actionTextDestructive]}>
             {t('settings.resetAll')}
@@ -521,7 +554,7 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionTitle}>{t('settings.about')}</Text>
+      {sectionHeading(t('settings.about'), 'information-circle-outline')}
       <View style={styles.card}>
         <View style={styles.infoRow}>
           <Text style={styles.label}>{t('settings.version')}</Text>
@@ -533,7 +566,8 @@ export default function SettingsScreen() {
             </Text>
           </Text>
         </View>
-        <TouchableOpacity style={styles.actionRow} onPress={() => setShowGuide(true)}>
+        <View style={styles.rowDivider} />
+        <TouchableOpacity accessibilityRole="button" style={styles.actionRow} onPress={() => setShowGuide(true)}>
           <Ionicons name="book-outline" size={16} color={theme.colors.accentPrimary} />
           <Text style={styles.actionText}>{t('settings.setupGuide')}</Text>
         </TouchableOpacity>
@@ -547,25 +581,31 @@ export default function SettingsScreen() {
         title={activeLanguage === 'zh' ? '设置' : 'Settings'}
         subtitle={activeLanguage === 'zh' ? '应用、控制器与连接参数' : 'App, controls and connection'}
       />
-      {isLandscape ? (
-        <View style={styles.landscapeRow}>
-          <ScrollView style={styles.landscapeColumn} contentContainerStyle={styles.landscapeColumnContent}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, hasColumns && styles.scrollContentWide]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {hasColumns ? (
+          <View style={styles.landscapeRow}>
+            <View style={styles.landscapeColumn}>
+              {preferencesSection}
+            </View>
+            <View style={styles.landscapeColumn}>
+              {securitySection}
+              {fieldPickerSection}
+              {dataSection}
+            </View>
+          </View>
+        ) : (
+          <>
             {preferencesSection}
-          </ScrollView>
-          <ScrollView style={styles.landscapeColumn} contentContainerStyle={styles.landscapeColumnContent}>
             {securitySection}
             {fieldPickerSection}
             {dataSection}
-          </ScrollView>
-        </View>
-      ) : (
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-          {preferencesSection}
-          {securitySection}
-          {fieldPickerSection}
-          {dataSection}
-        </ScrollView>
-      )}
+          </>
+        )}
+      </ScrollView>
       <SetupGuide visible={showGuide} onClose={() => setShowGuide(false)} />
     </SafeAreaView>
   );
@@ -576,108 +616,152 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.bgBase,
   },
-  scrollView: {
-    paddingHorizontal: 18,
+  scrollContent: {
     width: '100%',
     maxWidth: theme.sizes.contentMax,
     alignSelf: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 40,
   },
-  scrollContent: {
-    paddingBottom: 100,
+  scrollContentWide: {
+    maxWidth: 1160,
+    paddingHorizontal: 24,
   },
   landscapeRow: {
-    flex: 1,
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
   },
   landscapeColumn: {
     flex: 1,
-    padding: 16,
+    minWidth: 0,
   },
-  landscapeColumnContent: {
-    paddingBottom: 40,
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  sectionIcon: {
+    width: 29,
+    height: 29,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.accentPrimaryMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionTitle: {
     ...theme.typography.headingSm,
     color: theme.colors.textPrimary,
-    marginTop: 20,
-    marginBottom: 8,
+    flexShrink: 1,
   },
   card: {
     backgroundColor: theme.colors.bgElevated,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
     borderRadius: theme.radius.lg,
-    padding: 18,
-    marginBottom: 8,
+    padding: 16,
+    marginBottom: 4,
   },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 52,
-    paddingVertical: 5,
+    minHeight: 44,
+    paddingVertical: 3,
   },
   toggleLabel: {
     flex: 1,
     paddingRight: 12,
   },
   rowTitle: {
-    fontSize: 15,
+    ...theme.typography.headingSm,
+    fontSize: 14,
     color: theme.colors.textPrimary,
-    fontWeight: '500',
   },
   rowSubtitle: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: theme.colors.textMuted,
+    ...theme.typography.bodySm,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
+  formHint: {
+    ...theme.typography.bodySm,
+    color: theme.colors.textSecondary,
+    backgroundColor: theme.colors.bgInset,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 14,
+  },
   input: {
-    fontFamily: 'SpaceMono',
-    fontSize: 13,
+    ...theme.typography.bodySm,
     color: theme.colors.textPrimary,
-    backgroundColor: theme.colors.bgBase,
-    borderColor: theme.colors.borderDefault,
+    backgroundColor: theme.colors.bgInset,
+    borderColor: theme.colors.borderSubtle,
     borderWidth: 1,
     borderRadius: theme.radius.md,
-    paddingHorizontal: 10,
-    minHeight: 48,
+    paddingHorizontal: 12,
+    minHeight: 45,
     paddingVertical: 11,
     marginTop: 6,
     marginBottom: 10,
   },
   divider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: theme.colors.borderSubtle,
-    marginVertical: 10,
+    marginVertical: 11,
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.borderSubtle,
   },
   segmentedRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
+    gap: 4,
+    padding: 3,
+    marginTop: 10,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.bgInset,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
   },
   segmentButton: {
     flex: 1,
+    minWidth: 0,
     minHeight: 44,
-    paddingVertical: 10,
+    paddingHorizontal: 3,
+    paddingVertical: 7,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: theme.radius.md,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.borderDefault,
+    borderColor: 'transparent',
   },
   segmentButtonActive: {
-    backgroundColor: theme.colors.accentPrimary,
-    borderColor: theme.colors.accentPrimary,
+    backgroundColor: theme.colors.accentPrimaryMuted,
+    borderColor: theme.colors.accentPrimary + '55',
   },
   segmentText: {
     fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
     color: theme.colors.textSecondary,
   },
   segmentTextActive: {
-    color: theme.colors.onAccent,
+    color: theme.colors.accentPrimary,
     fontWeight: '700',
   },
+  mappingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  mappingItem: {
+    backgroundColor: theme.colors.bgSurface,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    flexShrink: 1,
+  },
+  mappingText: { ...theme.typography.labelSm, color: theme.colors.textSecondary },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -692,6 +776,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: theme.colors.accentPrimary,
+    flexShrink: 1,
   },
   actionTextDestructive: {
     color: theme.colors.statusError,
@@ -699,11 +784,25 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   actionTextDisabled: {
     color: theme.colors.textMuted,
   },
+  primaryAction: {
+    minHeight: 46,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.accentPrimary,
+  },
+  primaryActionText: { color: theme.colors.onAccent, fontSize: 14, fontWeight: '700', flexShrink: 1 },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 6,
+    gap: 12,
+    minHeight: 44,
   },
   label: {
     fontSize: 14,
@@ -712,7 +811,8 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   value: {
     fontSize: 14,
     color: theme.colors.textPrimary,
-    fontWeight: '500',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   buildNumber: {
     fontSize: 12,
