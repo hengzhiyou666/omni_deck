@@ -789,7 +789,7 @@ export function ControlCockpit({
       <View pointerEvents={scene === 'map' ? 'box-none' : 'none'} style={StyleSheet.absoluteFill}>
         {connected ? (
           scene === 'video' ? (
-            <CameraFeed config={cameraConfig} width={width} height={height} hideFps />
+            videoEnabled ? <CameraFeed config={cameraConfig} width={width} height={height} hideFps /> : null
           ) : (
             usePointCloudScene ? (cloudEnabled ? (
               <PointCloud3DWidget
@@ -802,12 +802,7 @@ export function ControlCockpit({
                 goalMarker={goalMarker}
                 onGoalSelected={onMapGoalSelected}
               />
-            ) : (
-              <View style={styles.offlineBackground}>
-                <Ionicons name="cube-outline" size={34} color={theme.colors.textMuted} />
-                <Text style={styles.offlineTitle}>{zh ? '点云传输已关闭' : 'Point cloud transmission is off'}</Text>
-              </View>
-            )) : (
+            ) : null) : (
               <MapWidget
                 config={mapConfig}
                 width={width}
