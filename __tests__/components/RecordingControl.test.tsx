@@ -18,6 +18,7 @@ jest.mock('../../stores/useRosStore', () => ({
 import React from 'react';
 import { RecordingControl } from '../../components/RecordingControl';
 import { useRosStore } from '../../stores/useRosStore';
+import { BLE_RECORDING_STATUS_LIGHT, RECORDING_STATUS } from '../../lib/recording';
 import type { RecordingStatus, RecordingTopic } from '../../lib/recording';
 import type { Transport } from '../../lib/transport';
 const { act, create } = require('react-test-renderer');
@@ -39,8 +40,8 @@ const update = (extra: Partial<RecordingStatus> = {}) => receive({ data: JSON.st
 const button = (label: string) => tree.root.findAllByType('TouchableOpacity')
   .find((node: any) => node.props.accessibilityLabel === label);
 const modal = () => tree.root.findByType('Modal');
-const connect = (next: Transport) => useRosStore.setState({ transport: next,
-  connection: { status: 'connected', url: 'ws://robot:8765', ros: null, error: null } });
+const connect = (next: Transport, url = 'ws://robot:8765') => useRosStore.setState({ transport: next,
+  connection: { status: 'connected', url, ros: null, error: null } });
 
 beforeEach(async () => {
   jest.useFakeTimers();
@@ -197,4 +198,50 @@ test('stopping an active recording still uses the existing stop service directly
     '/omni/recording/stop', 'std_srvs/srv/Trigger', {},
   ]);
   expect(modal().props.visible).toBe(false);
+});
+
+test('BLE subscribes to the full catalog only while the topic picker is open', async () => {
+  const callbacks = new Map<string, (message: unknown) => void>();
+  const subscribe = jest.fn((name, _type, callback) => {
+    callbacks.set(name, callback);
+    return { unsubscribe: () => callbacks.delete(name) };
+  });
+  const ble = { ...transport, subscribe,
+    getTopics: async () => [{ name: BLE_RECORDING_STATUS_LIGHT, type: 'std_msgs/msg/String' }] };
+  const emit = (name: string, value: RecordingStatus) => callbacks.get(name)?.({ data: JSON.stringify(value) });
+  const light = { ...status, topics: undefined };
+  await act(async () => { connect(ble, 'ble://robot'); });
+  expect([...callbacks.keys()]).toEqual([BLE_RECORDING_STATUS_LIGHT]);
+  await act(async () => { emit(BLE_RECORDING_STATUS_LIGHT, light); });
+  await act(async () => { button('开始录包').props.onPress(); });
+  expect([...callbacks.keys()]).toEqual([BLE_RECORDING_STATUS_LIGHT, RECORDING_STATUS]);
+  expect(button('确认开始录包').props.disabled).toBe(true);
+
+  const full = { ...status, topics: [...topics, topic('/image_left_raw/h265')] };
+  await act(async () => { emit(RECORDING_STATUS, full); });
+  expect(button('/tf_static').props.accessibilityState.checked).toBe(true);
+  expect(button('/image_left_raw/h265').props.accessibilityState.checked).toBe(false);
+  await act(async () => { button('/tf_static').props.onPress(); });
+  await act(async () => { jest.advanceTimersByTime(3000); emit(BLE_RECORDING_STATUS_LIGHT, light); });
+  expect(button('确认开始录包').props.disabled).toBe(true);
+  await act(async () => { emit(RECORDING_STATUS, full); });
+  expect(button('确认开始录包').props.disabled).toBe(false);
+  expect(button('/tf_static').props.accessibilityState.checked).toBe(false);
+
+  await act(async () => { button('取消录包').props.onPress(); });
+  expect([...callbacks.keys()]).toEqual([BLE_RECORDING_STATUS_LIGHT]);
+  await act(async () => { button('开始录包').props.onPress(); });
+  expect(button('确认开始录包').props.disabled).toBe(true);
+  expect(ble.callService).not.toHaveBeenCalled();
+});
+
+test('a legacy BLE gateway still uses the original continuous status feed', async () => {
+  const subscribe = jest.fn(transport.subscribe);
+  const ble = { ...transport, subscribe, getTopics: async () => [{ name: RECORDING_STATUS, type: 'std_msgs/msg/String' }] };
+  await act(async () => { connect(ble, 'ble://old-robot'); });
+  expect(subscribe.mock.calls.map(([name]) => name)).toEqual([RECORDING_STATUS]);
+  await act(async () => { update(); });
+  await act(async () => { button('开始录包').props.onPress(); });
+  expect(button('确认开始录包').props.disabled).toBe(false);
+  expect(subscribe).toHaveBeenCalledTimes(1);
 });

@@ -4,7 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRosStore } from '../stores/useRosStore';
-import { parseRecordingStatus, recordingDuration, RECORDING_STATUS, requestRecording, type RecordingStatus, type RecordingTopic } from '../lib/recording';
+import { BLE_RECORDING_STATUS_LIGHT, parseRecordingStatus, recordingDuration, RECORDING_STATUS, requestRecording, type RecordingStatus, type RecordingTopic } from '../lib/recording';
+import type { Subscription } from '../lib/transport';
+
+const defaultTopics = (topics: RecordingTopic[]) => topics
+  .filter(topic => topic.name !== '/image_left_raw/h265').map(topic => topic.name);
 
 const TOPIC_LABELS: Record<string, [string, string]> = {
   '/omni/sensors/lidar/points': ['雷达点云', 'Lidar'],
@@ -40,26 +44,59 @@ export function RecordingControl({ zh }: { zh: boolean }) {
   const [pending, setPending] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [onDemandCatalog, setOnDemandCatalog] = useState(false);
+  const [catalog, setCatalog] = useState<{ topics: RecordingTopic[]; received: number } | null>(null);
   const busy = useRef(false);
   useEffect(() => {
     setStatus(null); setReceived(0); setPending(false); setSetupOpen(false); setSelected([]); busy.current = false;
+    setOnDemandCatalog(false); setCatalog(null);
     if (!transport || connection.status !== 'connected' || connection.url?.startsWith('demo://')) return;
     let active = true;
-    const sub = transport.subscribe(RECORDING_STATUS, 'std_msgs/msg/String', (message) => {
-      const value = parseRecordingStatus(message);
-      if (active && value) { setStatus(value); setReceived(Date.now()); }
-    });
+    let sub: Subscription | undefined;
+    const subscribeStatus = (onDemand: boolean) => {
+      if (!active) return;
+      setOnDemandCatalog(onDemand);
+      sub = transport.subscribe(onDemand ? BLE_RECORDING_STATUS_LIGHT : RECORDING_STATUS, 'std_msgs/msg/String', (message) => {
+        const value = parseRecordingStatus(message);
+        if (active && value) { setStatus(value); setReceived(Date.now()); }
+      });
+    };
+    if (connection.url?.startsWith('ble://')) {
+      void transport.getTopics().then(
+        topics => subscribeStatus(topics.some(topic => topic.name === BLE_RECORDING_STATUS_LIGHT)),
+        () => subscribeStatus(false),
+      );
+    } else {
+      subscribeStatus(false);
+    }
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => { active = false; clearInterval(timer); sub.unsubscribe(); };
+    return () => { active = false; clearInterval(timer); sub?.unsubscribe(); };
   }, [transport, connection.status, connection.url]);
   useEffect(() => {
+    if (!setupOpen || !onDemandCatalog || !transport) return;
+    let active = true;
+    let initialSelection = true;
+    const sub = transport.subscribe(RECORDING_STATUS, 'std_msgs/msg/String', (message) => {
+      const value = parseRecordingStatus(message);
+      if (!active || !value?.topics) return;
+      setCatalog({ topics: value.topics, received: Date.now() });
+      if (initialSelection && value.topics.length) {
+        initialSelection = false;
+        setSelected(defaultTopics(value.topics));
+      }
+    });
+    return () => { active = false; sub.unsubscribe(); };
+  }, [setupOpen, onDemandCatalog, transport]);
+  const catalogTopics = onDemandCatalog ? catalog?.topics : status?.topics;
+  const catalogReceived = onDemandCatalog ? (catalog?.received ?? 0) : received;
+  useEffect(() => {
     if (!setupOpen) return;
-    const required = (status?.topics ?? []).filter(topic => topic.required).map(topic => topic.name);
+    const required = (catalogTopics ?? []).filter(topic => topic.required).map(topic => topic.name);
     setSelected(current => {
       const missing = required.filter(name => !current.includes(name));
       return missing.length ? [...current, ...missing] : current;
     });
-  }, [setupOpen, status?.topics]);
+  }, [setupOpen, catalogTopics]);
   const fresh = connection.status === 'connected' && received > 0 && now - received < 4000;
   const recording = status?.state === 'recording';
   const disabled = !fresh || pending || status?.state === 'starting' || status?.state === 'stopping';
@@ -83,10 +120,10 @@ export function RecordingControl({ zh }: { zh: boolean }) {
   const detail = status?.error || (status?.missing_topics.length
     ? (zh ? `缺少 ${status.missing_topics.length} 个话题，点此查看` : `${status.missing_topics.length} missing topics; details`)
     : status?.state === 'saved' ? (zh ? '已保存，点此查看' : 'Saved; details') : '');
-  const topics = status?.topics ?? [];
+  const topics = catalogTopics ?? [];
   const topicLabel = (name: string) => TOPIC_LABELS[name]?.[zh ? 0 : 1] || name.split('/').pop() || name;
   const age = (topic: RecordingTopic) => topic.last_message_age_sec === null ? null
-    : topic.last_message_age_sec + Math.max(0, now - received) / 1000;
+    : topic.last_message_age_sec + Math.max(0, now - catalogReceived) / 1000;
   const isPublished = (topic: RecordingTopic) => {
     const lastAge = age(topic);
     return topic.publisher_count > 0 && topic.received &&
@@ -104,7 +141,11 @@ export function RecordingControl({ zh }: { zh: boolean }) {
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
       onPress={() => {
         if (recording) void command('stop');
-        else { setSelected(topics.filter(topic => topic.name !== '/image_left_raw/h265').map(topic => topic.name)); setSetupOpen(true); }
+        else {
+          setCatalog(null);
+          setSelected(onDemandCatalog ? [] : defaultTopics(topics));
+          setSetupOpen(true);
+        }
       }} style={[styles.button, recording && styles.recording, disabled && styles.disabled]}>
       <Ionicons name={recording ? 'stop-circle-outline' : 'radio-button-on'} size={17} color={theme.colors.statusError} />
       <Text style={styles.text}>{label}</Text>
@@ -125,7 +166,8 @@ export function RecordingControl({ zh }: { zh: boolean }) {
             ? '必录：雷达、IMU、图像（去畸变后）；图像(未去畸变)默认不录，其他项可选。'
             : 'Required: lidar, IMU, undistorted video. Raw video is off by default; other topics are optional.'}</Text>
           {!fresh ? <Text style={styles.warning}>{zh ? '录包状态已中断，暂不能开始' : 'Recorder status lost; cannot start'}</Text> : null}
-          {!topics.length ? <Text style={styles.warning}>{zh
+          {onDemandCatalog && !catalog ? <Text style={styles.warning}>{zh
+            ? '正在读取录包话题…' : 'Loading recording topics…'}</Text> : !topics.length ? <Text style={styles.warning}>{zh
             ? '狗端未提供话题检查列表，请升级录包服务'
             : 'Topic checks unavailable. Update the robot recording service.'}</Text> : null}
           {requiredUnavailable.length > 0 ? <Text style={styles.warning}>{zh

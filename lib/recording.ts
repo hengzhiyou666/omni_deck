@@ -1,6 +1,7 @@
 import type { Transport } from './transport';
 
 export const RECORDING_STATUS = '/omni/recording/status';
+export const BLE_RECORDING_STATUS_LIGHT = '/omni/recording/status_light';
 export type RecordingTopic = {
   name: string;
   type: string;
